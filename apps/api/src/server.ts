@@ -2,9 +2,11 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { logger } from "./logger";
 import { connectDb, disconnectDb } from "./db/connect";
+import { startEmbeddingWorker } from "./modules/embeddings/worker";
 
 async function main(): Promise<void> {
   await connectDb();
+  startEmbeddingWorker();
 
   const app = createApp();
 

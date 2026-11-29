@@ -114,7 +114,7 @@ Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "C
 | ID | Issue | Sev | Status |
 |---|---|---|---|
 | P-01 | Atlas M0 allows 3 search indexes in total; `$vectorSearch` cannot run in mongodb-memory-server | M | Open (3.6) |
-| P-02 | Embedding worker must claim `dirty` tasks atomically and compare `version` | M | Open (3.6) |
+| P-02 | Embedding worker must claim `dirty` tasks atomically and compare `version` | M | Closed (3.6 worker: five-minute task lease and version check) |
 | P-03 | Free-tier limits are tight and can change | M | Open (3.1) |
 | P-04 | SSE through the Vercel rewrite is unproven | M | Closed (3.5: 18 events delivered at 5-second intervals over 90 seconds) |
 | P-05 | Cost estimate needs a price table in env | L | Open (3.1) |

@@ -6,6 +6,7 @@ import type {
   UpdateTaskInput,
 } from "@tasksight/shared";
 import { AppError } from "../../errors/AppError";
+import { RagChunk } from "../../models/RagChunk";
 import { Task } from "../../models/Task";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
 
@@ -171,6 +172,7 @@ export async function remove(workspaceId: string, taskId: string): Promise<void>
   if (!isObjectIdOrHexString(taskId)) throw new AppError("NOT_FOUND", "Task not found");
   const res = await Task.deleteOne({ _id: taskId, workspaceId });
   if (res.deletedCount === 0) throw new AppError("NOT_FOUND", "Task not found");
+  await RagChunk.deleteOne({ sourceType: "task", sourceId: taskId });
 }
 
 export interface ListResult {

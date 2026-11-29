@@ -31,6 +31,7 @@ const taskSchema = new Schema(
     completedAt: { type: Date, default: null },
     version: { type: Number, default: 0, required: true },
     embeddingStatus: { type: String, enum: ["clean", "dirty"], default: "dirty", required: true },
+    embeddingLeaseUntil: { type: Date, default: null },
   },
   {
     timestamps: true,

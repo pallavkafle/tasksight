@@ -210,7 +210,7 @@ Test server-sent events from the API through the Vercel rewrite: no buffering, b
 
 ### 3.6 Embedding pipeline (Lane A)
 
-**Status:** In progress (model and repository groundwork). D-07 closed (decision 2026-11-28: tasks only). Atlas M0 allows 3 search indexes in total, so create one vector index only (P-01). Claim `dirty` tasks atomically and compare the embedded `version` (P-02).
+**Status:** In progress (model/repository merged; worker with a five-minute task lease in this PR). D-07 closed (decision 2026-11-28: tasks only). Atlas M0 allows 3 search indexes in total, so create one vector index only (P-01). Claim `dirty` tasks atomically and compare the embedded `version` (P-02).
 `RagChunk` collection. A background worker embeds tasks with `RETRIEVAL_DOCUMENT` at 768 dimensions, normalizes vectors, and processes `dirty` tasks. Backoff on 429. Create the vector index with `workspaceId` and `sourceType` filter fields.
 **Done when:** editing a task marks it dirty and the worker re-embeds it, task saves never call the model, and a forced 429 delays embedding without failing the save.
 
