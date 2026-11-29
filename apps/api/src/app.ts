@@ -13,6 +13,7 @@ import { authRouter } from "./routes/auth";
 import { workspaceRouter } from "./routes/workspaces";
 import { taskRouter } from "./routes/tasks";
 import { aiRouter } from "./routes/ai";
+import { sseProbeRouter } from "./routes/sseProbe";
 
 export function createApp() {
   const app = express();
@@ -104,6 +105,7 @@ export function createApp() {
     app.use("/ai", aiLimiter);
   }
   app.use(aiRouter);
+  app.use(sseProbeRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
