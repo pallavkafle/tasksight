@@ -1,12 +1,23 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
 import mongoose from "mongoose";
 import { createApp } from "../src/app";
+import { env } from "../src/config/env";
+import { setLlmForTests } from "../src/llm";
+import { ResponseCache } from "../src/llm/cache";
+import { LlmLimiter } from "../src/llm/limiter";
+import { LlmService, type CachedGenerate } from "../src/llm/service";
+import { RagChunk } from "../src/models/RagChunk";
+import { FakeProvider } from "./helpers/fakeProvider";
 
 let app: Express;
 beforeEach(() => {
   app = createApp();
+});
+
+afterEach(() => {
+  setLlmForTests(null);
 });
 
 let counter = 0;
@@ -412,5 +423,61 @@ describe("assignee: must be a workspace member", () => {
       .set("Authorization", `Bearer ${token}`);
     expect(read.body.task.assigneeId).toBeNull();
     expect(read.body.task.version).toBe(versionBefore + 1);
+  });
+});
+
+describe("task embedding side effects", () => {
+  it("task POST and PATCH make zero embed calls", async () => {
+    const provider = new FakeProvider();
+    setLlmForTests(
+      new LlmService({
+        provider,
+        limiter: new LlmLimiter({}),
+        cache: new ResponseCache<CachedGenerate>(10, 60_000),
+        textModel: "main",
+        fallbackModel: "fallback",
+        embedModel: "embedding",
+        userDailyQuota: 100,
+      }),
+    );
+
+    const { token, wsId } = await ownerAndWs();
+    const created = await createTask(token, wsId, { title: "Before update" });
+    expect(created.status).toBe(201);
+
+    await request(app)
+      .patch(`/workspaces/${wsId}/tasks/${created.body.task.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "After update" })
+      .expect(200);
+
+    expect(provider.embedCalls).toHaveLength(0);
+  });
+
+  it("task deletion removes its RagChunk", async () => {
+    const { token, wsId } = await ownerAndWs();
+    const created = await createTask(token, wsId, { title: "Delete me" });
+    const taskId = created.body.task.id as string;
+
+    await RagChunk.create({
+      workspaceId: new mongoose.Types.ObjectId(wsId),
+      sourceType: "task",
+      sourceId: new mongoose.Types.ObjectId(taskId),
+      text: "Title: Delete me",
+      embedding: Array.from({ length: env.EMBED_DIMENSIONS }, () => 1),
+      version: created.body.task.version,
+    });
+
+    await request(app)
+      .delete(`/workspaces/${wsId}/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(204);
+
+    expect(
+      await RagChunk.countDocuments({
+        sourceType: "task",
+        sourceId: new mongoose.Types.ObjectId(taskId),
+      }),
+    ).toBe(0);
   });
 });
