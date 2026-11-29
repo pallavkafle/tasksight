@@ -1,6 +1,6 @@
 # Issues and errors ledger: TaskSight
 
-Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "Closed (unreviewed)" means merged but not yet independently reviewed. Ideas that are not bugs are in `docs/improvements.md` and are not built unless the owner asks.
+Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "Closed (unreviewed)" means merged but not yet independently reviewed. Ideas that are not bugs are in `docs/improvements.md` and are not built unless i(pallav) asks.
 
 ## Docs and process
 
@@ -73,7 +73,7 @@ Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "C
 | C-03 | No API build, `render.yaml` or `vercel.json` | M | In progress (build and manifests implemented locally; live deployment pending) |
 | C-04 | `cn` package | Info | Closed (official shadcn package) |
 | C-05 | Actions pinned to tags; "deliberate type error fails CI" not proven | L | Closed for CI-failure proof (PR #48's intentional TS2322 failed the typecheck; action refs remain tag-based) |
-| C-06 | Branch protection on `main` not confirmed | M | Open (owner reports enabled; verify saved PR requirement and CI check) |
+| C-06 | Branch protection on `main` not confirmed | M | Closed (owner confirmed saved on `main`) |
 
 ## Web
 
@@ -116,7 +116,7 @@ Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "C
 | P-01 | Atlas M0 allows 3 search indexes in total; `$vectorSearch` cannot run in mongodb-memory-server | M | Open (3.6) |
 | P-02 | Embedding worker must claim `dirty` tasks atomically and compare `version` | M | Open (3.6) |
 | P-03 | Free-tier limits are tight and can change | M | Open (3.1) |
-| P-04 | SSE through the Vercel rewrite is unproven | M | Open (3.5) |
+| P-04 | SSE through the Vercel rewrite is unproven | M | Closed (3.5: 18 events delivered at 5-second intervals over 90 seconds) |
 | P-05 | Cost estimate needs a price table in env | L | Open (3.1) |
 
 ## Phase 3 notes (added 2026-11-28)

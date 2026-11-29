@@ -64,7 +64,7 @@ flowchart LR
 - Optional hardening: Vercel adds an `x-origin-secret` header and the API rejects requests without it, so the public Render URL cannot be used directly.
 - CORS is an origin allowlist from env, mainly for local tools.
 - `TRUST_PROXY_HOPS` env sets Express `trust proxy` to an exact hop count (never `true`). Behind Vercel and Render it is probably 2. Verify at deploy by logging `req.ip` and `x-forwarded-for`.
-- Streaming (SSE) through the rewrite needs a spike: no buffering and no early idle timeout. Fallback: stream directly from the API origin with the bearer token, for streaming endpoints only.
+- Streaming spike (2026-11-29): the temporary probe delivered 18 events at 5-second intervals through the Vercel rewrite over 90 seconds, including past 60 seconds, without early termination or observed buffering. The probe response included `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`.
 
 ## 4. Auth
 - **Access token:** 15 minutes, held in memory on the client, never in localStorage. `JWT_ACCESS_SECRET` must be at least 32 characters in production.

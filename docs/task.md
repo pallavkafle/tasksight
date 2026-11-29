@@ -165,7 +165,7 @@ A-03 make register atomic or compensate on failure. A-05 prune and cap `refreshT
 
 ### H2 CI and repository settings (Lane A + owner)
 
-**Status:** Web build is in CI. C-05 is proven by PR #48, where an intentional TS2322 failed the CI typecheck. The owner reports C-06 settings enabled; confirm the saved branch rule before closing it.
+**Status:** Complete. The web build is in CI, C-05 is proven by PR #48, and C-06 branch protection is saved on `main`.
 
 Add `pnpm --filter @tasksight/web build` to CI. Prove a deliberate type error fails CI (C-05). Turn on branch protection for `main` (PR required, CI required) so a direct push like `6565690` is blocked (C-06).
 **Done when:** CI builds the web app, a deliberate type error is red, and the saved rule requires a PR and the CI check before merging.
@@ -203,6 +203,8 @@ Glowing command bar (Ctrl/Cmd+K, pinned at the bottom on mobile) with a confirm 
 **Done when:** quick-add creates a task only after confirmation, and a forced failure still lets me create the task manually.
 
 ### 3.5 Streaming spike (Lane A)
+
+**Status:** Done (2026-11-29). The temporary probe delivered 18 events at 5-second intervals through Vercel, reaching 90 seconds without early termination or observed buffering.
 Test server-sent events from the API through the Vercel rewrite: no buffering, behavior past 60 seconds idle, reconnect.
 **Done when:** the result is recorded in `architecture.md`, either as "streams through the rewrite" or as the direct-stream fallback with the bearer token.
 

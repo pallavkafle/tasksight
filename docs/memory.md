@@ -5,20 +5,19 @@
 - I'm Pallav Kafle, a Computer Engineering student at Himalaya College of Engineering (TU). I have a background in MERN and generative AI, and I'm aiming for an AI Engineer role.
 - TaskSight is my rebuild of an old deployed expense tracker (which stays live as the "before" version) to practice modern full-stack engineering and AI integration.
 - Repo: `C:\D_Drive_Backup\PROJECTS\tasksight`, GitHub `pallavkafle/tasksight`. Windows, VS Code, PowerShell. Name: TaskSight (renamed 2026-11-20 from TaskSathi after checking GitHub, npm and domains).
-- Time budget: about 10 to 12 hours a week.
 - Work is split into Lane A (API, shared, CI) and Lane B (web). When one lane is blocked I cover it (rule.md section 1).
 
-## Current state (2026-11-28)
+## Current state (2026-11-29)
 
-- Phase 1 and Phase 2 of `task.md` are done, except 1.13 (deployment in progress). Nothing is deployed yet.
+- Render and Vercel are deployed. Render connects to Atlas and `/health` returns 200; the Vercel rewrite passed the 90-second SSE probe.
 - Phase 3.2 usage endpoint is merged; full validation passed.
 - H1, A-08 and H2 are merged to `main`. C-05 was proven on PR #48: an intentional TS2322 made the Actions typecheck fail; the temporary branch and PR were later removed.
-- C-06: the owner reports that branch protection is enabled; verify the saved `main` rule requires a PR and the CI check before closing the issue.
-- Current branch `feat/deployment-skeleton`: API tsup bundle, Render manifest, Vercel config and proxy request logging are implemented. The API build, typecheck, lint, formatting, all 135 tests and web production build passed locally. The branch is not yet merged or deployed.
+- C-06 branch protection is saved on `main`.
+- Deployment skeleton PR #49 is merged. The temporary SSE probe on `feat/api-sse-spike` delivered 18 events at 5-second intervals through Vercel over 90 seconds; the probe is now removed and the result recorded.
 - Phase 2 on `main`: workspaces with 3 roles (#13), task API with filters and cursor pagination (#15), CI with tests and a MongoDB binary cache (#16, #20), app shell (#17), auth rate limits and auto-workspace (#18), Kanban (#19), web fixes (#21), task dialog and members page (#22), dashboard (#23), id validation and assignee membership (#24), then my own PRs: card-drop fix and workspace switcher, members management, task dialog with subtask panel, board filters, auth resilience (wake screen), `completedAt` plus task stats, refresh race fix, dashboard on real stats, members page layout fix, rate-limit fix. Use `git log` for hashes.
 - Records: `docs/issues.md` is the issues and errors ledger. `docs/improvements.md` is the ideas stash (nothing there is built unless I ask).
-- Next: finish and merge the deployment skeleton, connect Render and Vercel, configure production environment values privately, deploy, and verify the auth flow and proxy hops before continuing Phase 3.
-- Manual items: Gemini API key/model check, Render and Vercel setup, Atlas MongoDB version and vector index check, and final verification of the saved `main` branch rule.
+- Next: finish the 3.5 SSE result PR, then continue with 3.6 after the Atlas vector index step.
+- Manual items: create the Atlas vector index for 3.6 and verify proxy hops (A-02) using requests through Vercel.
 
 ## Key decisions
 
@@ -79,7 +78,7 @@
 ## Open items
 
 - Gemini: create the API key (env only) and check model IDs and limits in AI Studio before Phase 3.
-- Accounts: connect Render and Vercel to GitHub and configure production environment values privately before the first deploy.
-- Verify at the first deploy: SSE through the Vercel rewrite; `req.ip` and `TRUST_PROXY_HOPS` behind Vercel and Render (A-02); whether Gemma handles structured JSON as well as Flash Lite.
+- Render and Vercel are connected; keep production environment values private.
+- Verify `req.ip` and `TRUST_PROXY_HOPS` behind Vercel and Render (A-02); whether Gemma handles structured JSON as well as Flash Lite.
 - Decide D-07 before task 3.6: what "restricted tasks" and comments mean (default: workspace-level filter, tasks only).
 - Everything else is in `docs/issues.md`.
