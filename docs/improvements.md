@@ -30,6 +30,7 @@ Last updated 2026-11-27. Nothing here is built unless the owner asks. Bugs are i
 | S-24 | Real history charts for the other dashboard cards (needs status history) |
 | S-25 | Overdue and due-soon dashboard widgets |
 | S-26 | Replace recharts with hand-written SVG if the bundle size matters |
+| S-27 | Add comments in search |
 
 ## Done (moved out of the stash)
 

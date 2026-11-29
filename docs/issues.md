@@ -12,7 +12,7 @@ Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "C
 | D-04 | Two taglines | L | Closed (see design.md section 7) |
 | D-05 | Auto-workspace on register missing from the contract | M | Closed |
 | D-06 | Projects, Inbox and Calendar in the nav with no Project model | M | Closed (cut) |
-| D-07 | "Restricted tasks" and comments mentioned without a model or meaning | M | Open (decide before 3.6; default workspace-level filter, tasks only) |
+| D-07 | "Restricted tasks" and comments mentioned without a model or meaning | M | Closed (decision 2026-11-28: tasks only) |
 | D-08 | Root `engines` says node >=20 but `cn` needs 22; `package.json` has `\u003e` escapes | L | Closed (Node >=22) |
 | D-09 | Stray `tash list` file and untracked `.vscode` | L | Closed |
 | D-10 | Comment in `shared/errors.ts` cites section 4 (contract is section 5) | L | Open |
