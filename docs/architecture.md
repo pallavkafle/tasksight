@@ -147,7 +147,7 @@ Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second
 |---|---|
 | Quick-add | Model returns JSON validated with Zod, one retry, confirm chip. On rate limit or parse failure the UI opens a pre-filled manual form |
 | Subtasks | Same pattern, array output saved as embedded checklist items |
-| Insight | Vector search with workspace and role pre-filter, cited answer, every cited ID validated |
+| Insight | Vector search pre-filtered by workspaceId (caller must be a workspace member), cited answer, every cited ID validated |
 | Agent | Proposals only (section 9) |
 | Observability | Each call writes an `AiLog` row. The dashboard shows p95 latency and cost per query |
 
@@ -174,9 +174,9 @@ Daily quotas reset at midnight Pacific.
 - One `RagChunk` collection with a `sourceType` filter keeps the index count low.
 - `embedContent` can return 429 even under quota, so it always uses backoff with jitter.
 
-**Retrieval:** the `workspaceId` and role-based visibility pre-filter is mandatory, so restricted tasks never reach the LLM context. Hybrid keyword + vector retrieval is a later improvement.
+**Retrieval:** filter by `workspaceId` only. Callers must be workspace members; roles apply to the workspace, not individual tasks. Per-task restricted visibility is out of scope. Hybrid keyword + vector retrieval is a later improvement.
 
-**Prompt injection:** task and comment text is untrusted. Use delimiters, never let retrieved text trigger actions, validate outputs with Zod, enforce citations, and require approval for writes.
+**Prompt injection:** task text is untrusted. Use delimiters, never let retrieved text trigger actions, validate outputs with Zod, enforce citations, and require approval for writes.
 
 ## 9. Agent safety
 Each proposal stores the target document versions (preconditions), a short TTL, a single-use idempotency key, and a snapshot taken before changes for undo and audit. On approval the server re-checks the approver's role and that each target still matches its stored version; a mismatch aborts that action. v1 has two tools: generate subtasks and reschedule overdue tasks.
