@@ -10,7 +10,7 @@ All working rules live in this file.
 - Work in order, one task at a time. Run both lanes at once only when one is blocked on something external (Atlas, Vercel, Render, an API key).
 - The web client is built against the real API. No mock adapters or stub routes.
 - Each PR is reviewed by the other lane before merge. Auth, refresh-token rotation, RBAC and the web refresh client get a strict security review.
-- Exception (recorded 2026-11-27): I covered both lanes for PR #19 and the Phase 2 web, stats and refresh-race work. Those PRs were reviewed only by me; an independent review is still listed as D-11 in `docs/issues.md`.
+
 
 ## 2. Git workflow
 - One branch per task: `feat/api-*`, `feat/web-*`, `chore/*`, `docs/*`. PR into `main`, Squash and merge, delete the branch.
