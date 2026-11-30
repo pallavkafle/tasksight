@@ -221,7 +221,7 @@ Test server-sent events from the API through the Vercel rewrite: no buffering, b
 **Done when:** answers retain citations only for retrieved tasks that still exist in the requested workspace; fabricated, stale, and cross-workspace citations are dropped; delimited question/task text is sanitized; and a user cannot retrieve another workspace's tasks.
 
 ### 3.8 Insight UI (Lane B)
-Streaming conversation view with clickable citation chips that open the cited task.
+Conversation view displaying the completed text answer. Clickable citation chips open the cited task in the board dialog. Shows a notice if the API returns a sample answer.
 **Done when:** the answer streams, citations open the right task, and an exhausted quota shows a notice with a cached sample answer.
 
 ### 3.9 Subtask breakdown (Lane A + B)
