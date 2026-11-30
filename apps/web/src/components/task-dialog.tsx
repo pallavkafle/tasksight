@@ -29,6 +29,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SubtaskEditor } from "@/components/subtask-editor";
+import { DiffView, type AgentProposal } from "@/components/agent-diff-view";
+import { Bot } from "lucide-react";
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "To do",
@@ -88,6 +90,11 @@ function TaskForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // Agent state
+  const [proposal, setProposal] = useState<AgentProposal | null>(null);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [agentError, setAgentError] = useState<string | null>(null);
+
   function applyApiError(err: unknown, fallback: string) {
     if (err instanceof ApiError) {
       const next: Record<string, string> = {};
@@ -123,6 +130,37 @@ function TaskForm({
       onClose();
     },
     onError: (err) => applyApiError(err, "Could not delete the task"),
+  });
+
+  const proposeMutation = useMutation({
+    mutationFn: () =>
+      fetchApi<AgentProposal>("/ai/agent/propose", {
+        method: "POST",
+        body: JSON.stringify({ workspaceId, taskIds: [task?.id] }),
+      }),
+    onSuccess: (data) => setProposal(data),
+    onError: (err) =>
+      setAgentError(err instanceof ApiError ? err.message : "Could not generate proposal"),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: () =>
+      fetchApi("/ai/agent/approve", {
+        method: "POST",
+        body: JSON.stringify({ proposalId: proposal?.id, idempotencyKey }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
+      onClose();
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === "CONFLICT") {
+        setAgentError("This proposal is stale or expired. Refreshing tasks.");
+        queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
+      } else {
+        setAgentError(err instanceof ApiError ? err.message : "Failed to approve");
+      }
+    },
   });
 
   function handleSubmit(e: React.FormEvent) {
@@ -165,6 +203,24 @@ function TaskForm({
       : "Add a new task to your board.";
 
   const assigneeKnown = !assigneeId || members.some((m) => m.userId === assigneeId);
+
+  if (proposal) {
+    return (
+      <DiffView
+        proposal={proposal}
+        onApprove={() => {
+          setAgentError(null);
+          approveMutation.mutate();
+        }}
+        onReject={() => {
+          setProposal(null);
+          setAgentError(null);
+        }}
+        isApproving={approveMutation.isPending}
+        error={agentError}
+      />
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -309,6 +365,12 @@ function TaskForm({
         </p>
       )}
 
+      {agentError && !proposal && (
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {agentError}
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <div>
           {task && !readOnly && !confirmDelete && (
@@ -333,6 +395,20 @@ function TaskForm({
           )}
         </div>
         <div className="flex gap-2">
+          {task && !readOnly && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setAgentError(null);
+                proposeMutation.mutate();
+              }}
+              disabled={proposeMutation.isPending}
+            >
+              <Bot className="mr-2 h-4 w-4" />
+              {proposeMutation.isPending ? "Thinking..." : "Ask Agent"}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={onClose}>
             {readOnly ? "Close" : "Cancel"}
           </Button>
