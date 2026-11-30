@@ -66,11 +66,13 @@ describe("answerAsk", () => {
     const inventedTaskId = new mongoose.Types.ObjectId().toString();
     const taskId = String(task._id);
     const otherTaskId = String(otherTask._id);
-    const provider = new FakeProvider().queueEmbed(embedding()).queueGenerate(
-      generated(
-        `Use [task:${taskId}]. Also [task:${otherTaskId}] [task:${staleTaskId}] [task:${inventedTaskId}]`,
-      ),
-    );
+    const provider = new FakeProvider()
+      .queueEmbed(embedding())
+      .queueGenerate(
+        generated(
+          `Use [task:${taskId}]. Also [task:${otherTaskId}] [task:${staleTaskId}] [task:${inventedTaskId}]`,
+        ),
+      );
     setLlmForTests(makeService(provider));
 
     const result = await answerAsk(
@@ -117,11 +119,9 @@ describe("answerAsk", () => {
     const provider = new FakeProvider().queueEmbed(new LlmError("provider", "down"));
     setLlmForTests(makeService(provider));
 
-    const result = await answerAsk(
-      { question: "What is in my tasks?", workspaceId },
-      USER_ID,
-      { vectorRepo: new FakeVectorRepo([]) },
-    );
+    const result = await answerAsk({ question: "What is in my tasks?", workspaceId }, USER_ID, {
+      vectorRepo: new FakeVectorRepo([]),
+    });
 
     expect(result.fromSample).toBe(true);
     expect(result.text).not.toMatch(/\[task:[^\]]+\]/i);
@@ -154,9 +154,7 @@ describe("POST /ai/ask", () => {
       .send({ name: "Ask", email, password: "Password123!" });
     token = reg.body.accessToken as string;
 
-    const me = await request(app)
-      .get("/auth/me")
-      .set("Authorization", `Bearer ${token}`);
+    const me = await request(app).get("/auth/me").set("Authorization", `Bearer ${token}`);
     userId = me.body.user.id as string;
 
     const membership = await WorkspaceMember.findOne({ userId });
@@ -185,13 +183,10 @@ describe("POST /ai/ask", () => {
   });
 
   it("returns 403 for a workspace the user does not belong to", async () => {
-    const res = await request(app)
-      .post("/ai/ask")
-      .set("Authorization", `Bearer ${token}`)
-      .send({
-        question: "What should I do?",
-        workspaceId: new mongoose.Types.ObjectId().toString(),
-      });
+    const res = await request(app).post("/ai/ask").set("Authorization", `Bearer ${token}`).send({
+      question: "What should I do?",
+      workspaceId: new mongoose.Types.ObjectId().toString(),
+    });
     expect(res.status).toBe(403);
   });
 

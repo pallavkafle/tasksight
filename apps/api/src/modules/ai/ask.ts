@@ -72,9 +72,7 @@ async function keepValidCitations(
     $or: [...candidateIds].map((id) => ({ _id: new mongoose.Types.ObjectId(id) })),
   }).select("_id");
 
-  const validIds = new Map(
-    tasks.map((task) => [String(task._id).toLowerCase(), String(task._id)]),
-  );
+  const validIds = new Map(tasks.map((task) => [String(task._id).toLowerCase(), String(task._id)]));
   return text.replace(/\[task:([^\]]*)\]/gi, (_token, id: string) => {
     const validId = validIds.get(id.toLowerCase());
     return validId ? `[task:${validId}]` : "";
