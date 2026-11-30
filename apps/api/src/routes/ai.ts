@@ -1,9 +1,13 @@
 import { Router } from "express";
 import {
   aiUsageQuerySchema,
+  agentApproveRequestSchema,
+  agentProposeRequestSchema,
   askRequestSchema,
   parseTaskRequestSchema,
   subtasksRequestSchema,
+  type AgentApproveRequest,
+  type AgentProposeRequest,
   type AiUsageQuery,
   type AskRequest,
   type ParseTaskRequest,
@@ -19,6 +23,7 @@ import { WorkspaceMember } from "../models/WorkspaceMember";
 import { getAiUsage } from "../modules/ai/usage";
 import { parseTask } from "../modules/ai/parseTask";
 import { answerAsk } from "../modules/ai/ask";
+import { approveProposal, createProposal } from "../modules/ai/agent";
 import { generateSubtasks } from "../modules/ai/subtasks";
 
 export const aiRouter = Router();
@@ -89,6 +94,39 @@ aiRouter.post(
     }
 
     const result = await generateSubtasks(input, req.user!.id);
+    res.status(200).json(result);
+  },
+);
+
+async function assertAgentMemberRole(workspaceId: string, userId: string): Promise<void> {
+  if (!isObjectIdOrHexString(workspaceId)) {
+    throw new AppError("FORBIDDEN", "Not a member of this workspace");
+  }
+  const membership = await WorkspaceMember.findOne({ workspaceId, userId });
+  if (!membership || (membership.role !== "member" && membership.role !== "owner")) {
+    throw new AppError("FORBIDDEN", "Insufficient role");
+  }
+}
+
+aiRouter.post(
+  "/ai/agent/propose",
+  requireAuth,
+  validateBody(agentProposeRequestSchema),
+  async (req, res) => {
+    const input = req.valid?.body as AgentProposeRequest;
+    await assertAgentMemberRole(input.workspaceId, req.user!.id);
+    const proposal = await createProposal(input, req.user!.id);
+    res.status(201).json(proposal);
+  },
+);
+
+aiRouter.post(
+  "/ai/agent/approve",
+  requireAuth,
+  validateBody(agentApproveRequestSchema),
+  async (req, res) => {
+    const input = req.valid?.body as AgentApproveRequest;
+    const result = await approveProposal(input, req.user!.id);
     res.status(200).json(result);
   },
 );
