@@ -52,6 +52,7 @@ export const envSchema = z
     LLM_USER_DAILY_QUOTA: z.coerce.number().int().positive().default(30),
     AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
     AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600000),
+    AGENT_PROPOSAL_TTL_MINUTES: z.coerce.number().int().positive().default(10),
   })
   .superRefine((values, ctx) => {
     if (values.NODE_ENV === "production" && values.JWT_ACCESS_SECRET.length < 32) {

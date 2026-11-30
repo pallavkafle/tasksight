@@ -35,7 +35,7 @@
 | PWA is installable only in v1 | Service-worker caching of RSC payloads breaks navigation |
 | 768-dimension embeddings, one chunk collection, async re-embedding | Atlas M0 limits; saves must not depend on the LLM |
 | Embedded subtasks, 3 roles (owner, member, viewer) | Less complexity in v1 |
-| Agent: 2 tools, version checks, TTL, idempotency key, role re-check | Stale proposals must not corrupt data |
+| Agent: proposals contain up to 10 actions over selected workspace tasks; previews match `DiffView`; TTL is 10 minutes by default via `AGENT_PROPOSAL_TTL_MINUTES`; the server issues a single-use `crypto.randomUUID()` idempotency key; propose and approve require member+ and re-check role at approval. Before writes, any stale target expires and rejects the whole proposal; a version race during apply skips and reports that action. | Stale proposals must not corrupt data, and the approval preview must match the UI. A-08 is merged; task writes still compare the stored version atomically. |
 | Replay evals on every PR, live evals on demand, no LLM judge | Free-tier quota and run-to-run variance |
 | Models, IDs and limits from env and the AI Studio console | Providers change them without notice |
 | Squash merge for every PR; record PR numbers, not branch hashes | One commit per task on `main`; a squash changes the hash |

@@ -71,3 +71,66 @@ export const subtasksResponseSchema = z
   })
   .strict();
 export type SubtasksResponse = z.infer<typeof subtasksResponseSchema>;
+
+export const AGENT_MAX_ACTIONS = 10;
+export const AGENT_ACTION_TOOLS = ["generate_subtasks", "reschedule_overdue"] as const;
+export const agentActionToolSchema = z.enum(AGENT_ACTION_TOOLS);
+
+const uniqueTaskIdsSchema = z
+  .array(z.string().min(1))
+  .min(1)
+  .max(AGENT_MAX_ACTIONS)
+  .refine((taskIds) => new Set(taskIds).size === taskIds.length, "Task IDs must be unique");
+
+export const agentProposeRequestSchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    taskIds: uniqueTaskIdsSchema,
+  })
+  .strict();
+export type AgentProposeRequest = z.infer<typeof agentProposeRequestSchema>;
+
+export const agentActionSchema = z
+  .object({
+    id: z.string().uuid(),
+    taskId: z.string(),
+    tool: agentActionToolSchema,
+    description: z.string(),
+    taskTitle: z.string(),
+    before: z.string(),
+    after: z.string(),
+  })
+  .strict();
+export type AgentAction = z.infer<typeof agentActionSchema>;
+
+export const agentProposalResponseSchema = z
+  .object({
+    proposal: z.object({
+      id: z.string(),
+      actions: z.array(agentActionSchema).min(1).max(AGENT_MAX_ACTIONS),
+      expiresAt: z.string().datetime(),
+    }),
+    idempotencyKey: z.string().uuid(),
+  })
+  .strict();
+export type AgentProposalResponse = z.infer<typeof agentProposalResponseSchema>;
+
+export const agentApproveRequestSchema = z
+  .object({
+    proposalId: z.string().min(1),
+    idempotencyKey: z.string().uuid(),
+  })
+  .strict();
+export type AgentApproveRequest = z.infer<typeof agentApproveRequestSchema>;
+
+export const agentApproveResponseSchema = z.discriminatedUnion("alreadyApproved", [
+  z.object({ alreadyApproved: z.literal(true) }).strict(),
+  z
+    .object({
+      alreadyApproved: z.literal(false),
+      appliedActionIds: z.array(z.string().uuid()),
+      staleActionIds: z.array(z.string().uuid()),
+    })
+    .strict(),
+]);
+export type AgentApproveResponse = z.infer<typeof agentApproveResponseSchema>;
