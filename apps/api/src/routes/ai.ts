@@ -3,9 +3,11 @@ import {
   aiUsageQuerySchema,
   askRequestSchema,
   parseTaskRequestSchema,
+  subtasksRequestSchema,
   type AiUsageQuery,
   type AskRequest,
   type ParseTaskRequest,
+  type SubtasksRequest,
 } from "@tasksight/shared";
 import { isObjectIdOrHexString } from "mongoose";
 import { AppError } from "../errors/AppError";
@@ -17,6 +19,7 @@ import { WorkspaceMember } from "../models/WorkspaceMember";
 import { getAiUsage } from "../modules/ai/usage";
 import { parseTask } from "../modules/ai/parseTask";
 import { answerAsk } from "../modules/ai/ask";
+import { generateSubtasks } from "../modules/ai/subtasks";
 
 export const aiRouter = Router();
 
@@ -64,5 +67,28 @@ aiRouter.post("/ai/ask", requireAuth, validateBody(askRequestSchema), async (req
 
   const result = await answerAsk(input, req.user!.id);
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  if (result.fromSample) res.setHeader("X-Ask-From-Sample", "true");
   res.status(200).send(result.text);
 });
+
+aiRouter.post(
+  "/ai/subtasks",
+  requireAuth,
+  validateBody(subtasksRequestSchema),
+  async (req, res) => {
+    const input = req.valid?.body as SubtasksRequest;
+    if (!isObjectIdOrHexString(input.workspaceId)) {
+      throw new AppError("FORBIDDEN", "Not a member of this workspace");
+    }
+    const membership = await WorkspaceMember.findOne({
+      workspaceId: input.workspaceId,
+      userId: req.user!.id,
+    });
+    if (!membership || (membership.role !== "member" && membership.role !== "owner")) {
+      throw new AppError("FORBIDDEN", "Insufficient role");
+    }
+
+    const result = await generateSubtasks(input, req.user!.id);
+    res.status(200).json(result);
+  },
+);

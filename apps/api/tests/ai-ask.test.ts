@@ -213,4 +213,18 @@ describe("POST /ai/ask", () => {
     expect(res.headers["content-type"]).toBe("text/plain; charset=utf-8");
     expect(res.text).toBe(`The task is ready [task:${taskId}]`);
   });
+
+  it("marks saved sample answers with the sample response header", async () => {
+    const provider = new FakeProvider().queueEmbed(new LlmError("provider", "down"));
+    setLlmForTests(makeService(provider));
+
+    const res = await request(app)
+      .post("/ai/ask")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ question: "What should I do?", workspaceId });
+
+    expect(res.status).toBe(200);
+    expect(res.headers["x-ask-from-sample"]).toBe("true");
+    expect(res.text).toContain("saved sample answer");
+  });
 });

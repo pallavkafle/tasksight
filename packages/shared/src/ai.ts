@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SUBTASK_MAX, subtaskSchema } from "./tasks";
 
 export const LLM_FEATURES = ["parse_task", "subtasks", "ask", "agent", "embed"] as const;
 export const llmFeatureSchema = z.enum(LLM_FEATURES);
@@ -39,3 +40,34 @@ export const askRequestSchema = z
   })
   .strict();
 export type AskRequest = z.infer<typeof askRequestSchema>;
+
+export const subtasksRequestSchema = z
+  .object({
+    taskId: z.string().min(1),
+    workspaceId: z.string().min(1),
+  })
+  .strict();
+export type SubtasksRequest = z.infer<typeof subtasksRequestSchema>;
+
+export const subtasksModelOutputSchema = z
+  .object({
+    subtasks: z
+      .array(
+        z
+          .object({
+            title: z.string().trim().min(1).max(200),
+          })
+          .strict(),
+      )
+      .max(SUBTASK_MAX),
+  })
+  .strict();
+export type SubtasksModelOutput = z.infer<typeof subtasksModelOutputSchema>;
+
+export const subtasksResponseSchema = z
+  .object({
+    subtasks: z.array(subtaskSchema).max(SUBTASK_MAX),
+    fromSample: z.boolean(),
+  })
+  .strict();
+export type SubtasksResponse = z.infer<typeof subtasksResponseSchema>;
