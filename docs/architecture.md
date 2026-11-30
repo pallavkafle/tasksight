@@ -187,8 +187,9 @@ Each proposal stores the target document versions (preconditions), a short TTL, 
 ```
 evals/cases.jsonl    {id, feature, input, expected}, about 50 cases
 evals/fixtures/      recorded model responses
+evals/fixtures/live/ provider-specific recordings produced on demand
 evals/run.ts         runs cases and prints a results table
-evals/results/       latest table, committed for the README
+evals/results/       offline baseline and latest live comparison table
 ```
 
 | Tier | When | Checks |
@@ -196,7 +197,7 @@ evals/results/       latest table, committed for the README
 | Replay | Every PR, no API calls | Zod validity of recorded outputs, field accuracy, retrieval hit@5, groundedness, citation validation, and injection fixtures. Tool-call schema validation is added with the 3.11 agent schemas |
 | Live | On demand (`pnpm eval:record`) or nightly | Re-records fixtures with real model calls; compares providers for the README table |
 
-Live runs use free-tier quota and vary between runs, so PRs replay recorded responses. Agent runs are graded by the final database state, including checks that unrelated tasks were untouched. Metrics: JSON validity, field accuracy, retrieval hit@k, groundedness, cost and latency. CI fails below per-metric thresholds.
+Live runs use free-tier quota and vary between runs, so PRs replay recorded responses. Groq is eval-only, requires `GROQ_API_KEY` and an operator-supplied `EVAL_GROQ_MODEL`, and is never selected by production `getLlm()`. `EVAL_GEMMA_MODEL` and `EVAL_GROQ_MODEL` must be exact operator-selected IDs. The runner uses an isolated in-memory database, caps calls at 50 per provider per run (48 ordinary cases plus up to 2 agent calls), and stops on HTTP 429 or paid-usage responses. Agent runs are graded by final database state, including checks that unrelated tasks were untouched. Metrics: JSON validity, field accuracy, retrieval hit@k, groundedness, cost and latency; unknown prices remain unpriced rather than zero. CI fails below per-metric thresholds.
 
 ## 11. Testing approach
 - API tests use Vitest, Supertest and mongodb-memory-server, with the Mongo binary cached in CI.

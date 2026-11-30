@@ -3,5 +3,13 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "tests/evals.test.ts", "../../evals/run.ts"]
+  "include": [
+    "src",
+    "tests/evals.test.ts",
+    "tests/evals-record.test.ts",
+    "tests/llm-gemini.test.ts",
+    "tests/llm-groq.test.ts",
+    "../../evals/run.ts",
+    "../../evals/record.ts"
+  ]
 }
