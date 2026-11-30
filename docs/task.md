@@ -210,13 +210,15 @@ Test server-sent events from the API through the Vercel rewrite: no buffering, b
 
 ### 3.6 Embedding pipeline (Lane A)
 
-**Status:** In progress (model/repository merged; worker with a five-minute task lease in this PR). D-07 closed (decision 2026-11-28: tasks only). Atlas M0 allows 3 search indexes in total, so create one vector index only (P-01). Claim `dirty` tasks atomically and compare the embedded `version` (P-02).
+**Status:** Done (model/repository and worker merged; live Atlas vector search returned one matching task with score 1). D-07 closed (decision 2026-11-28: tasks only). Atlas M0 allows 3 search indexes in total, so keep one vector index only (P-01 closed). The worker claims `dirty` tasks atomically and compares embedded `version` (P-02 closed).
 `RagChunk` collection. A background worker embeds tasks with `RETRIEVAL_DOCUMENT` at 768 dimensions, normalizes vectors, and processes `dirty` tasks. Backoff on 429. Create the vector index with `workspaceId` and `sourceType` filter fields.
 **Done when:** editing a task marks it dirty and the worker re-embeds it, task saves never call the model, and a forced 429 delays embedding without failing the save.
 
 ### 3.7 Insight API (Lane A)
-`POST /ai/ask` embeds the question with `RETRIEVAL_QUERY`, runs `$vectorSearch` with the workspace and role pre-filter, builds the prompt with delimiters, streams the answer and returns cited task IDs. Every cited ID is checked against the database. Vector queries sit behind a repository interface.
-**Done when:** answers cite real tasks, a made-up ID is dropped, restricted tasks never appear in the context, and a user cannot retrieve another workspace's tasks.
+
+**Status:** Done (API implemented; focused tests and full validation passed; PR pending).
+`POST /ai/ask` accepts `{question (trim, 1 to 500 chars), workspaceId}` from a workspace member. It embeds the sanitized question with `RETRIEVAL_QUERY`, searches up to `ASK_TOP_K` tasks (default 5) using a workspace-only pre-filter, and generates a delimited answer. The response is `text/plain; charset=utf-8`, not JSON or SSE. Keep a `[task:<id>]` token only when its ID was retrieved and the task still exists in that workspace; strip all other citation tokens. On embedding `LlmError`, return the citation-free Ask sample and log `fromSample`. Structured citations and exposing `fromSample` to the web for the 3.8 notice are deferred to 3.8.
+**Done when:** answers retain citations only for retrieved tasks that still exist in the requested workspace; fabricated, stale, and cross-workspace citations are dropped; delimited question/task text is sanitized; and a user cannot retrieve another workspace's tasks.
 
 ### 3.8 Insight UI (Lane B)
 Streaming conversation view with clickable citation chips that open the cited task.

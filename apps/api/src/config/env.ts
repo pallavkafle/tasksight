@@ -35,6 +35,7 @@ export const envSchema = z
     GEMINI_EMBED_MODEL: z.string().min(1).default("gemini-embedding-001"),
     EMBED_DIMENSIONS: z.coerce.number().int().positive().default(768),
     VECTOR_INDEX_NAME: z.string().min(1).default("rag_chunks_vector"),
+    ASK_TOP_K: z.coerce.number().int().positive().default(5),
     EMBED_WORKER_ENABLED: z.enum(["true", "false"]).default("true"),
     EMBED_WORKER_INTERVAL_MS: z.coerce.number().int().positive().default(10000),
     EMBED_LEASE_SECONDS: z.coerce.number().int().positive().default(300),

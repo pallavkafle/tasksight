@@ -1,6 +1,6 @@
 # Issues and errors ledger: TaskSight
 
-Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "Closed (unreviewed)" means merged but not yet independently reviewed. Ideas that are not bugs are in `docs/improvements.md` and are not built unless i(pallav) asks.
+Last updated 2026-11-30. IDs never change. Severity: H high, M medium, L low. "Closed (unreviewed)" means merged but not yet independently reviewed. Ideas that are not bugs are in `docs/improvements.md` and are not built unless i(pallav) asks.
 
 ## Docs and process
 
@@ -113,7 +113,7 @@ Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "C
 
 | ID | Issue | Sev | Status |
 |---|---|---|---|
-| P-01 | Atlas M0 allows 3 search indexes in total; `$vectorSearch` cannot run in mongodb-memory-server | M | Open (3.6) |
+| P-01 | Atlas M0 allows 3 search indexes in total; `$vectorSearch` cannot run in mongodb-memory-server | M | Closed (live Atlas search returned one matching task, score 1) |
 | P-02 | Embedding worker must claim `dirty` tasks atomically and compare `version` | M | Closed (3.6 worker: five-minute task lease and version check) |
 | P-03 | Free-tier limits are tight and can change | M | Open (3.1) |
 | P-04 | SSE through the Vercel rewrite is unproven | M | Closed (3.5: 18 events delivered at 5-second intervals over 90 seconds) |
@@ -124,7 +124,7 @@ Last updated 2026-11-27. IDs never change. Severity: H high, M medium, L low. "C
 | ID | Issue | Sev | Status |
 |---|---|---|---|
 | D-27 | A planned 3.1 branch was never saved, so 3.1 was rebuilt from `main` | L | Closed |
-| D-28 | The command bar, the Insight chat and the agent diff view were built (#36 to #41) before their API tasks (3.7, 3.11) existed, so parts rest on mocked data. Check each against the real endpoint when its API task is done | M | Open |
+| D-28 | The command bar, the Insight chat and the agent diff view were built (#36 to #41) before their API tasks (3.7, 3.11) existed, so parts rest on mocked data. Check each against the real endpoint when its API task is done. Ask uses plain text; citation tokens require a retrieved task that still exists in the same workspace; structured citations and exposing `fromSample` to the web for the 3.8 notice are deferred to 3.8 | M | Open |
 | D-29 | "Insight" is now "Insight" in the app (#40); docs renamed | L | Closed |
 | D-30 | `llm/pricing.ts` is empty, so every cost estimate is null | L | Open (copy prices from the official Google price page) |
 | A-27 | The web command bar does not send `workspaceId` to `/ai/parse-task`, so `AiLog.workspaceId` is null for those calls | L | Open |
