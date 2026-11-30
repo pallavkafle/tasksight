@@ -216,17 +216,19 @@ Test server-sent events from the API through the Vercel rewrite: no buffering, b
 
 ### 3.7 Insight API (Lane A)
 
-**Status:** Done (API implemented; focused tests and full validation passed; PR pending).
-`POST /ai/ask` accepts `{question (trim, 1 to 500 chars), workspaceId}` from a workspace member. It embeds the sanitized question with `RETRIEVAL_QUERY`, searches up to `ASK_TOP_K` tasks (default 5) using a workspace-only pre-filter, and generates a delimited answer. The response is `text/plain; charset=utf-8`, not JSON or SSE. Keep a `[task:<id>]` token only when its ID was retrieved and the task still exists in that workspace; strip all other citation tokens. On embedding `LlmError`, return the citation-free Ask sample and log `fromSample`. Structured citations and exposing `fromSample` to the web for the 3.8 notice are deferred to 3.8.
+**Status:** Done (#56).
+`POST /ai/ask` accepts `{question (trim, 1 to 500 chars), workspaceId}` from a workspace member. It embeds the sanitized question with `RETRIEVAL_QUERY`, searches up to `ASK_TOP_K` tasks (default 5) using a workspace-only pre-filter, and generates a delimited answer. The response is `text/plain; charset=utf-8`, not JSON or SSE. Keep a `[task:<id>]` token only when its ID was retrieved and the task still exists in that workspace; strip all other citation tokens. On embedding `LlmError`, return the citation-free Ask sample and log `fromSample`; the API marks sample answers with `X-Ask-From-Sample: true`. Structured citations remain a future improvement.
 **Done when:** answers retain citations only for retrieved tasks that still exist in the requested workspace; fabricated, stale, and cross-workspace citations are dropped; delimited question/task text is sanitized; and a user cannot retrieve another workspace's tasks.
 
 ### 3.8 Insight UI (Lane B)
-Conversation view displaying the completed text answer. Clickable citation chips open the cited task in the board dialog. Shows a notice if the API returns a sample answer.
-**Done when:** the answer streams, citations open the right task, and an exhausted quota shows a notice with a cached sample answer.
+**Status:** Done (#57).
+Conversation view displays the completed text answer. Clickable citation chips open the cited task in the board dialog. The sample notice is shown when the API sets `X-Ask-From-Sample: true`.
+**Done when:** citations open the right task and a sample answer shows the notice.
 
-### 3.9 Subtask breakdown (Lane A + B)
-`POST /ai/subtasks` returns a validated list (max 30). The task dialog gets a "break down" button that shows the suggestion as a confirm chip and saves it as embedded subtasks.
-**Done when:** a task is split into valid subtasks only after I confirm.
+### 3.9 Subtask breakdown API (Lane A)
+**Status:** API done; the confirm-and-save UI remains for Lane B.
+`POST /ai/subtasks` accepts `{taskId, workspaceId}` from a member or owner, loads the task within that workspace, and returns validated suggestions without saving. Existing plus suggested subtasks never exceed 30; the client saves suggestions only after confirmation.
+**Done when:** members and owners receive suggestions, viewers are rejected, wrong-workspace tasks return 404, delimited task text is sanitized, invalid model output is retried once, the saved sample is returned when the provider is unavailable, and the endpoint never saves suggestions.
 
 ### 3.10 Replay evals (Lane A)
 `evals/` with about 50 cases, recorded fixtures and `run.ts`. Metrics: JSON validity, field accuracy, retrieval hit@k, groundedness. Replay runs on every PR with no API calls and fails below per-metric thresholds.

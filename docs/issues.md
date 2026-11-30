@@ -124,7 +124,7 @@ Last updated 2026-11-30. IDs never change. Severity: H high, M medium, L low. "C
 | ID | Issue | Sev | Status |
 |---|---|---|---|
 | D-27 | A planned 3.1 branch was never saved, so 3.1 was rebuilt from `main` | L | Closed |
-| D-28 | The command bar, the Insight chat and the agent diff view were built (#36 to #41) before their API tasks (3.7, 3.11) existed, so parts rest on mocked data. Check each against the real endpoint when its API task is done. Ask uses plain text; citation tokens require a retrieved task that still exists in the same workspace; structured citations and exposing `fromSample` to the web for the 3.8 notice are deferred to 3.8 | M | Open |
+| D-28 | The command bar and Ask UI are connected to their APIs; Ask uses plain text and exposes sample status through `X-Ask-From-Sample`. The agent diff view still needs verification against the 3.11 API when it is implemented | M | Open |
 | D-29 | "Insight" is now "Insight" in the app (#40); docs renamed | L | Closed |
 | D-30 | `llm/pricing.ts` is empty, so every cost estimate is null | L | Open (copy prices from the official Google price page) |
 | A-27 | The web command bar does not send `workspaceId` to `/ai/parse-task`, so `AiLog.workspaceId` is null for those calls | L | Open |
