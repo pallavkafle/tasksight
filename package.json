@@ -10,6 +10,7 @@
     "typecheck": "tsc -p packages/shared/tsconfig.json \u0026\u0026 tsc -p apps/api/tsconfig.json \u0026\u0026 tsc -p apps/web/tsconfig.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "eval:replay": "pnpm --filter @tasksight/api exec tsx ../../evals/run.ts",
     "test": "pnpm -r --if-present test"
   },
   "devDependencies": {

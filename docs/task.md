@@ -231,7 +231,8 @@ Conversation view displays the completed text answer. Clickable citation chips o
 **Done when:** members and owners receive suggestions, viewers are rejected, wrong-workspace tasks return 404, delimited task text is sanitized, invalid model output is retried once, the saved sample is returned when the provider is unavailable, and the endpoint never saves suggestions.
 
 ### 3.10 Replay evals (Lane A)
-`evals/` with about 50 cases, recorded fixtures and `run.ts`. Metrics: JSON validity, field accuracy, retrieval hit@k, groundedness. Replay runs on every PR with no API calls and fails below per-metric thresholds.
+**Status:** Done. The 50-case replay, focused tests, typecheck, lint, and formatting checks pass locally; CI replay is configured.
+`evals/` with 50 cases, recorded fixtures and `run.ts`. Metrics: JSON validity, field accuracy, retrieval hit@5, groundedness, and prompt-injection fixture integrity. Replay is deterministic, uses no API calls, and fails below explicit per-metric thresholds.
 **Done when:** the replay job runs in CI, passes, and fails when a fixture is deliberately broken.
 
 ### 3.11 Agent API (Lane A)
