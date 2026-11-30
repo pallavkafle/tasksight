@@ -193,7 +193,7 @@ evals/results/       latest table, committed for the README
 
 | Tier | When | Checks |
 |---|---|---|
-| Replay | Every PR, no API calls | Zod validity of recorded outputs, field accuracy, citation validation, injection fixtures, tool-call schema validation |
+| Replay | Every PR, no API calls | Zod validity of recorded outputs, field accuracy, retrieval hit@5, groundedness, citation validation, and injection fixtures. Tool-call schema validation is added with the 3.11 agent schemas |
 | Live | On demand (`pnpm eval:record`) or nightly | Re-records fixtures with real model calls; compares providers for the README table |
 
 Live runs use free-tier quota and vary between runs, so PRs replay recorded responses. Agent runs are graded by the final database state, including checks that unrelated tasks were untouched. Metrics: JSON validity, field accuracy, retrieval hit@k, groundedness, cost and latency. CI fails below per-metric thresholds.

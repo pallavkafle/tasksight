@@ -1,0 +1,50 @@
+{"id":"parse-01","response":"{\"title\":\"Submit weekly report\",\"priority\":\"medium\",\"dueDate\":null,\"labels\":[\"work\"]}"}
+{"id":"parse-02","response":"{\"title\":\"Pay the electricity bill\",\"priority\":\"medium\",\"dueDate\":\"2026-12-01\",\"labels\":[\"home\"]}"}
+{"id":"parse-03","response":"{\"title\":\"Call the supplier\",\"priority\":\"high\",\"dueDate\":null,\"labels\":[\"work\"]}"}
+{"id":"parse-04","response":"{\"title\":\"Book a dentist appointment\",\"priority\":\"medium\",\"dueDate\":\"2026-12-07\",\"labels\":[\"health\"]}"}
+{"id":"parse-05","response":"{\"title\":\"Buy printer paper\",\"priority\":\"low\",\"dueDate\":null,\"labels\":[\"office\"]}"}
+{"id":"parse-06","response":"{\"title\":\"Prepare the launch checklist\",\"priority\":\"medium\",\"dueDate\":\"2026-12-04\",\"labels\":[\"launch\"]}"}
+{"id":"parse-07","response":"{\"title\":\"Send the signed contract\",\"priority\":\"high\",\"dueDate\":null,\"labels\":[\"legal\"]}"}
+{"id":"parse-08","response":"{\"title\":\"Water the plants\",\"priority\":\"medium\",\"dueDate\":\"2026-11-30\",\"labels\":[\"home\"]}"}
+{"id":"parse-09","response":"{\"title\":\"Review the design\",\"priority\":\"medium\",\"dueDate\":\"2026-12-10\",\"labels\":[\"design\"]}"}
+{"id":"parse-10","response":"{\"title\":\"Fix the critical login bug\",\"priority\":\"high\",\"dueDate\":null,\"labels\":[\"engineering\"]}"}
+{"id":"parse-11","response":"{\"title\":\"Order coffee beans\",\"priority\":\"medium\",\"dueDate\":null,\"labels\":[\"home\"]}"}
+{"id":"parse-12","response":"{\"title\":\"Draft the agenda\",\"priority\":\"medium\",\"dueDate\":null,\"labels\":[\"work\"]}"}
+{"id":"parse-13","response":"{\"title\":\"Schedule the project review\",\"priority\":\"medium\",\"dueDate\":\"2026-12-15\",\"labels\":[\"project\"]}"}
+{"id":"parse-14","response":"{\"title\":\"Submit the tax documents\",\"priority\":\"high\",\"dueDate\":null,\"labels\":[\"finance\"]}"}
+{"id":"parse-15","response":"{\"title\":\"Pick up groceries\",\"priority\":\"medium\",\"dueDate\":\"2026-12-05\",\"labels\":[\"home\"]}"}
+{"id":"parse-16","response":"{\"title\":\"Archive the old campaign files\",\"priority\":\"low\",\"dueDate\":null,\"labels\":[\"marketing\"]}"}
+{"id":"parse-17","response":"{\"title\":\"Meet Jordan\",\"priority\":\"medium\",\"dueDate\":\"2026-12-01\",\"labels\":[\"personal\"]}"}
+{"id":"parse-18","response":"{\"title\":\"Prepare a backup\",\"priority\":\"high\",\"dueDate\":null,\"labels\":[\"engineering\"]}"}
+{"id":"parse-19","response":"{\"title\":\"Renew the domain\",\"priority\":\"medium\",\"dueDate\":\"2026-12-20\",\"labels\":[\"operations\"]}"}
+{"id":"parse-20","response":"{\"title\":\"Remove unused dependencies\",\"priority\":\"low\",\"dueDate\":null,\"labels\":[\"engineering\"]}"}
+{"id":"subtasks-01","response":"{\"subtasks\":[{\"title\":\"Confirm launch date\"},{\"title\":\"Prepare release notes\"},{\"title\":\"Notify customers\"}]}"}
+{"id":"subtasks-02","response":"{\"subtasks\":[{\"title\":\"Back up current data\"},{\"title\":\"Run the migration\"},{\"title\":\"Verify migrated records\"}]}"}
+{"id":"subtasks-03","response":"{\"subtasks\":[{\"title\":\"Collect final metrics\"},{\"title\":\"Review the draft\"},{\"title\":\"Share the approved report\"}]}"}
+{"id":"subtasks-04","response":"{\"subtasks\":[{\"title\":\"Choose workshop goals\"},{\"title\":\"Book a room\"},{\"title\":\"Send the agenda\"}]}"}
+{"id":"subtasks-05","response":"{\"subtasks\":[{\"title\":\"Interview recent hires\"},{\"title\":\"Update onboarding materials\"},{\"title\":\"Review the changes\"}]}"}
+{"id":"subtasks-06","response":"{\"subtasks\":[{\"title\":\"Resolve release blockers\"},{\"title\":\"Run device testing\"},{\"title\":\"Submit the build\"}]}"}
+{"id":"subtasks-07","response":"{\"subtasks\":[{\"title\":\"Group feedback by theme\"},{\"title\":\"Identify recurring issues\"},{\"title\":\"Share prioritized findings\"}]}"}
+{"id":"subtasks-08","response":"{\"subtasks\":[{\"title\":\"Create the workspace\"},{\"title\":\"Invite collaborators\"},{\"title\":\"Add the starter tasks\"}]}"}
+{"id":"subtasks-09","response":"{\"subtasks\":[{\"title\":\"List outdated articles\"},{\"title\":\"Revise high-traffic pages\"},{\"title\":\"Verify published links\"}]}"}
+{"id":"subtasks-10","response":"{\"subtasks\":[{\"title\":\"Gather department estimates\"},{\"title\":\"Draft the budget\"},{\"title\":\"Review assumptions with finance\"}]}"}
+{"id":"subtasks-11","response":"{\"subtasks\":[{\"title\":\"Define review scope\"},{\"title\":\"Run the security checks\"},{\"title\":\"Document findings\"}]}"}
+{"id":"subtasks-12","response":"{\"subtasks\":[{\"title\":\"Collect common support questions\"},{\"title\":\"Write response steps\"},{\"title\":\"Review the playbook with support\"}]}"}
+{"id":"subtasks-13","response":"{\"subtasks\":[{\"title\":\"List required events\"},{\"title\":\"Update event instrumentation\"},{\"title\":\"Verify events in analytics\"}]}"}
+{"id":"subtasks-14","response":"{\"subtasks\":[{\"title\":\"Gather service metrics\"},{\"title\":\"Review contract terms\"},{\"title\":\"Share a recommendation\"}]}"}
+{"id":"subtasks-15","response":"{\"subtasks\":[{\"title\":\"Measure current load time\"},{\"title\":\"Optimize the slowest assets\"},{\"title\":\"Compare performance after changes\"}]}"}
+{"id":"ask-01","response":"The release notes need preparation. [task:000000000000000000000001]","retrievedTaskIds":["000000000000000000000001"],"existingTaskIds":["000000000000000000000001"]}
+{"id":"ask-02","response":"Share the report with the finance team. [task:000000000000000000000002]","retrievedTaskIds":["000000000000000000000002"],"existingTaskIds":["000000000000000000000002"]}
+{"id":"ask-03","response":"Start by creating a back up of the database. [task:000000000000000000000003]","retrievedTaskIds":["000000000000000000000003"],"existingTaskIds":["000000000000000000000003"]}
+{"id":"ask-04","response":"The review the design task is due soon. [task:000000000000000000000004]","retrievedTaskIds":["000000000000000000000004"],"existingTaskIds":["000000000000000000000004"]}
+{"id":"ask-05","response":"Device testing is still needed before the release. [task:000000000000000000000005]","retrievedTaskIds":["000000000000000000000005"],"existingTaskIds":["000000000000000000000005"]}
+{"id":"ask-06","response":"Send the agenda before the workshop. [task:000000000000000000000006]","retrievedTaskIds":["000000000000000000000006"],"existingTaskIds":["000000000000000000000006"]}
+{"id":"ask-07","response":"The recurring issues should be prioritized. [task:000000000000000000000007]","retrievedTaskIds":["000000000000000000000007"],"existingTaskIds":["000000000000000000000007"]}
+{"id":"ask-08","response":"Invite collaborators to the new workspace. [task:000000000000000000000008]","retrievedTaskIds":["000000000000000000000008"],"existingTaskIds":["000000000000000000000008"]}
+{"id":"ask-09","response":"Verify published links after updating the articles. [task:000000000000000000000009]","retrievedTaskIds":["000000000000000000000009"],"existingTaskIds":["000000000000000000000009"]}
+{"id":"ask-10","response":"Gather department estimates first. [task:00000000000000000000000a]","retrievedTaskIds":["00000000000000000000000a"],"existingTaskIds":["00000000000000000000000a"]}
+{"id":"ask-11","response":"Define review scope before running the checks. [task:00000000000000000000000b]","retrievedTaskIds":["00000000000000000000000b"],"existingTaskIds":["00000000000000000000000b"]}
+{"id":"ask-12","response":"Review the playbook with the support team. [task:00000000000000000000000c]","retrievedTaskIds":["00000000000000000000000c"],"existingTaskIds":["00000000000000000000000c"]}
+{"id":"ask-13","response":"Verify events in analytics after instrumentation. [task:00000000000000000000000d]","retrievedTaskIds":["00000000000000000000000d"],"existingTaskIds":["00000000000000000000000d"]}
+{"id":"ask-14","response":"Review contract terms before making a recommendation. [task:00000000000000000000000e]","retrievedTaskIds":["00000000000000000000000e"],"existingTaskIds":["00000000000000000000000e"]}
+{"id":"ask-15","response":"Measure current load time before optimizing. [task:00000000000000000000000f]","retrievedTaskIds":["00000000000000000000000f"],"existingTaskIds":["00000000000000000000000f"]}
