@@ -131,6 +131,18 @@ describe("GeminiProvider.generate", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("stops on paid-usage responses without retrying", async () => {
+    const { provider, calls } = setup(
+      [jsonResponse({ error: "Billing account needs a payment method" }, 403)],
+      { attempts: 3 },
+    );
+    const err = await provider.generate({ prompt: "p" }).catch((error) => error);
+
+    expect(err).toMatchObject({ reason: "provider" });
+    expect(err.message).toContain("paid usage");
+    expect(calls).toHaveLength(1);
+  });
+
   it("treats a per-day 429 as quota and does not retry", async () => {
     const { provider, calls } = setup([
       jsonResponse({ error: { message: "Quota exceeded", quotaId: "RequestsPerDay" } }, 429),

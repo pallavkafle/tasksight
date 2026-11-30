@@ -244,8 +244,9 @@ Conversation view displays the completed text answer. Clickable citation chips o
 **Done when:** approving applies exactly the shown diff and rejecting changes nothing.
 
 ### 3.13 Live evals and provider comparison (Lane A)
-`pnpm eval:record` re-records fixtures with real model calls, and the same cases run on Gemini Flash Lite, Gemma and one more hosted provider. Agent runs are graded by the final database state, including that unrelated tasks were untouched.
-**Done when:** `evals/results/` holds the latest table with scores, cost and latency per provider.
+`pnpm eval:record` re-records fixtures with real model calls, and the same cases run on Gemini Flash Lite, Gemma and Groq. Set `EVAL_GEMMA_MODEL` and `EVAL_GROQ_MODEL` to exact operator-selected IDs; do not guess them. Groq is eval-only, requires `GROQ_API_KEY`, and must never be selected by production `getLlm()`. The runner uses an isolated in-memory database, caps calls at 50 per provider per run (48 ordinary cases plus up to 2 agent calls), and stops on HTTP 429 or any paid-usage response. Agent runs are graded by final database state, including that unrelated tasks were untouched. Cost is shown only when a verified model price is configured.
+**Status:** The recorder and offline tests are complete. Live provider runs and verified prices are deferred as an optional follow-up and do not block Phase 4. Until prices are verified, the report shows `unpriced` rather than `$0`.
+**Live follow-up done when:** `evals/results/live-latest.md` contains scores, cost and latency per provider.
 
 ### 3.14 Cost dashboard (Lane B)
 Usage view with calls, tokens, estimated cost and p95 latency per feature.

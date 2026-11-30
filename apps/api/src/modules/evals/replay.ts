@@ -284,14 +284,19 @@ export function formatReplayReport(metrics: ReplayMetrics): string {
   ].join("\n");
 }
 
-export async function loadReplayData(directory = DEFAULT_EVALS_DIR) {
+export async function loadEvalCases(directory = DEFAULT_EVALS_DIR) {
   const casesPath = resolve(directory, "cases.jsonl");
-  const fixturesPath = resolve(directory, "fixtures", "recordings.jsonl");
-  const [caseText, fixtureText] = await Promise.all([
-    readFile(casesPath, "utf8"),
-    readFile(fixturesPath, "utf8"),
-  ]);
+  const caseText = await readFile(casesPath, "utf8");
   const cases = parseJsonLines(caseText, evalCaseSchema, casesPath);
+  return { cases, directory };
+}
+
+export async function loadReplayData(directory = DEFAULT_EVALS_DIR) {
+  const [{ cases }, fixtureText] = await Promise.all([
+    loadEvalCases(directory),
+    readFile(resolve(directory, "fixtures", "recordings.jsonl"), "utf8"),
+  ]);
+  const fixturesPath = resolve(directory, "fixtures", "recordings.jsonl");
   const fixtures = parseJsonLines(fixtureText, fixtureSchema, fixturesPath);
   return { cases, fixtures, directory };
 }
