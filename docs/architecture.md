@@ -106,6 +106,7 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 | `PATCH /workspaces/:workspaceId/tasks/:taskId` | partial + Bearer, member+ | 200 `{task}` | 400, 401, 403, 404 |
 | `DELETE /workspaces/:workspaceId/tasks/:taskId` | Bearer, member+ | 204 | 401, 403, 404 |
 | `GET /workspaces/:workspaceId/tasks/stats` | Bearer, viewer+; query: `tz` (IANA name, default `UTC`) | 200 `{counts:{todo,in_progress,done}, total, completedByDay:[{date,count}] x7, completedLast7Days}` | 400, 401, 403, 404 |
+| `POST /ai/ask` | `{question (trim, 1 to 500 chars), workspaceId}` + Bearer; workspace member; top `ASK_TOP_K` (default 5) | 200 `text/plain; charset=utf-8`; raw answer, no JSON/SSE; embed failure returns citation-free sample text | 400, 401, 403, 500 |
 | `POST /ai/parse-task` | `{text (1 to 500 chars), tz? (IANA zone, default UTC), workspaceId?}` + Bearer | 200 `{task:{title,priority,dueDate (ISO at 12:00 UTC or null),labels[]}, fromSample}` | 400, 401, 403, 429, 500 |
 | `GET /ai/usage` | Bearer; query: `days` (1-30, default 7) | 200 `{days, byFeature, total, quota:{limit,usedToday}}`; each metric has calls, failures, cacheHits, samples, tokensIn, tokensOut, estCost and p95LatencyMs. p95 uses nearest-rank over real model attempts, excluding cache/sample and quota/limiter/unavailable fallbacks | 400, 401, 429 |
 
@@ -147,7 +148,7 @@ Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second
 |---|---|
 | Quick-add | Model returns JSON validated with Zod, one retry, confirm chip. On rate limit or parse failure the UI opens a pre-filled manual form |
 | Subtasks | Same pattern, array output saved as embedded checklist items |
-| Insight | Vector search pre-filtered by workspaceId (caller must be a workspace member), cited answer, every cited ID validated |
+| Insight | Task-only vector search pre-filtered by workspaceId after membership check; plain-text answer; retain each `[task:<id>]` only when retrieved and confirmed to exist in that workspace |
 | Agent | Proposals only (section 9) |
 | Observability | Each call writes an `AiLog` row. The dashboard shows p95 latency and cost per query |
 

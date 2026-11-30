@@ -1,6 +1,6 @@
 # Future improvements stash: TaskSight
 
-Last updated 2026-11-27. Nothing here is built unless the owner asks. Bugs are in `docs/issues.md`.
+Last updated 2026-11-30. Nothing here is built unless the owner asks. Bugs are in `docs/issues.md`.
 
 ## Not built
 
@@ -31,6 +31,7 @@ Last updated 2026-11-27. Nothing here is built unless the owner asks. Bugs are i
 | S-25 | Overdue and due-soon dashboard widgets |
 | S-26 | Replace recharts with hand-written SVG if the bundle size matters |
 | S-27 | Add comments in search |
+| S-28 | Structured `{ id, title }` citations for Ask, and expose `fromSample` to the web (response header or structured response) for the 3.8 sample notice |
 
 ## Done (moved out of the stash)
 

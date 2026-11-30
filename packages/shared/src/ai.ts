@@ -31,3 +31,11 @@ export const aiUsageResponseSchema = z.object({
   }),
 });
 export type AiUsageResponse = z.infer<typeof aiUsageResponseSchema>;
+
+export const askRequestSchema = z
+  .object({
+    question: z.string().trim().min(1).max(500),
+    workspaceId: z.string().min(1),
+  })
+  .strict();
+export type AskRequest = z.infer<typeof askRequestSchema>;
