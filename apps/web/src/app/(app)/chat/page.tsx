@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send, Bot, User, Loader2, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
-type Message = { role: "user" | "assistant"; content: string; isStreaming?: boolean };
+type Message = { role: "user" | "assistant"; content: string; fromSample?: boolean };
 
 export default function ChatPage() {
   const { workspaceId } = useAuth();
@@ -31,8 +32,6 @@ export default function ChatPage() {
     setInput("");
     setIsLoading(true);
 
-    setMessages((prev) => [...prev, { role: "assistant", content: "", isStreaming: true }]);
-
     try {
       const response = await fetch(`/api/ai/ask`, {
         method: "POST",
@@ -41,72 +40,46 @@ export default function ChatPage() {
         body: JSON.stringify({ workspaceId, question: userMsg }),
       });
 
-      if (!response.ok) throw new Error("Failed to get answer");
-      if (!response.body) throw new Error("No response body");
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let done = false;
-      let currentText = "";
-
-      while (!done) {
-        const { value, done: readerDone } = await reader.read();
-        done = readerDone;
-        if (value) {
-          const chunk = decoder.decode(value, { stream: true });
-          currentText += chunk;
-          setMessages((prev) => {
-            const newMessages = [...prev];
-            const lastIndex = newMessages.length - 1;
-            const lastMsg = newMessages[lastIndex];
-            if (lastMsg && lastMsg.role === "assistant") {
-              newMessages[lastIndex] = { ...lastMsg, content: currentText };
-            }
-            return newMessages;
-          });
-        }
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error?.message || "Failed to get answer");
       }
 
-      setMessages((prev) => {
-        const newMessages = [...prev];
-        const lastIndex = newMessages.length - 1;
-        const lastMsg = newMessages[lastIndex];
-        if (lastMsg && lastMsg.role === "assistant") {
-          newMessages[lastIndex] = { ...lastMsg, isStreaming: false };
-        }
-        return newMessages;
-      });
-    } catch {
-      setMessages((prev) => {
-        const newMessages = [...prev];
-        const lastIndex = newMessages.length - 1;
-        const lastMsg = newMessages[lastIndex];
-        if (lastMsg && lastMsg.role === "assistant") {
-          newMessages[lastIndex] = {
-            ...lastMsg,
-            content: "Sorry, I could not reach the server. Please try again later.",
-            isStreaming: false,
-          };
-        }
-        return newMessages;
-      });
+      const answerText = await response.text();
+      const isSample = response.headers.get("X-Ask-From-Sample") === "true";
+
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: answerText, fromSample: isSample },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: err instanceof Error ? err.message : "Sorry, I could not reach the server.",
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }
   }
 
+  // Parse citations into clickable Links to the board
   function renderContent(content: string) {
-    const parts = content.split(/(\[task:[a-zA-Z0-9]+\])/g);
+    const parts = content.split(/(\[task:[a-fA-F0-9]{24}\])/g);
     return parts.map((part, i) => {
       if (part.startsWith("[task:") && part.endsWith("]")) {
+        const taskId = part.slice(6, -1);
         return (
-          <Badge
-            key={i}
-            variant="secondary"
-            className="mx-1 cursor-pointer hover:bg-primary/20 transition-colors"
-          >
-            <Sparkles className="mr-1 h-3 w-3 text-primary" /> Cited Task
-          </Badge>
+          <Link key={i} href={`/board?taskId=${taskId}`} className="inline-block mx-1">
+            <Badge
+              variant="secondary"
+              className="cursor-pointer hover:bg-primary/20 transition-colors"
+            >
+              <Sparkles className="mr-1 h-3 w-3 text-primary" /> View Task
+            </Badge>
+          </Link>
         );
       }
       return <span key={i}>{part}</span>;
@@ -142,9 +115,11 @@ export default function ChatPage() {
                   : "bg-muted text-foreground"
               }`}
             >
-              {renderContent(msg.content)}
-              {msg.isStreaming && (
-                <Loader2 className="ml-2 inline-block h-3 w-3 animate-spin text-muted-foreground" />
+              <div className="mb-1">{renderContent(msg.content)}</div>
+              {msg.fromSample && (
+                <div className="mt-2 text-[10px] uppercase text-muted-foreground font-semibold">
+                  Sample Answer (API Quota Reached)
+                </div>
               )}
             </div>
             {msg.role === "user" && (

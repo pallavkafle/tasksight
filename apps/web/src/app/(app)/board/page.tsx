@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Task, TaskStatus, taskStatusSchema } from "@tasksight/shared";
@@ -37,10 +38,15 @@ const COLUMNS: { id: TaskStatus; title: string }[] = [
 export default function KanbanPage() {
   const { workspaceId } = useAuth();
   if (!workspaceId) return <NoWorkspace />;
-  return <Board key={workspaceId} workspaceId={workspaceId} />;
+  return (
+    <Suspense fallback={<div className="p-8 text-muted-foreground">Loading board...</div>}>
+      <Board key={workspaceId} workspaceId={workspaceId} />
+    </Suspense>
+  );
 }
 
 function Board({ workspaceId }: { workspaceId: string }) {
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [moveError, setMoveError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -52,7 +58,6 @@ function Board({ workspaceId }: { workspaceId: string }) {
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
 
-  // Until the member list has loaded the role is unknown, so treat the board as read-only.
   const { role, members } = useWorkspaceDetail();
   const canWrite = role === "owner" || role === "member";
   const memberNames = Object.fromEntries(members.map((m) => [m.userId, m.name]));
@@ -64,6 +69,22 @@ function Board({ workspaceId }: { workspaceId: string }) {
     queryFn: () => fetchAllTasks(workspaceId, filters),
     placeholderData: keepPreviousData,
   });
+
+  // Handle auto-opening a task from the URL (e.g. from a chat citation)
+  useEffect(() => {
+    const taskIdParam = searchParams.get("taskId");
+    if (taskIdParam && data?.items) {
+      const task = data.items.find((t) => t.id === taskIdParam);
+      if (task) {
+        // Deferring the state update prevents the react-hooks/set-state-in-effect error
+        const timer = setTimeout(() => {
+          setDialogTask(task);
+          setDialogOpen(true);
+        }, 0);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [searchParams, data]);
 
   const mutation = useMutation({
     mutationFn: ({ taskId, status }: { taskId: string; status: TaskStatus }) =>
@@ -112,7 +133,6 @@ function Board({ workspaceId }: { workspaceId: string }) {
     if (!over) return;
 
     const taskId = String(active.id);
-    // Dropping on a card reports that card's id, so use the card's own column instead.
     const overData = over.data.current;
     const target = overData?.type === "Task" ? overData.task?.status : over.id;
     const parsed = taskStatusSchema.safeParse(target);
