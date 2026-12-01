@@ -7,13 +7,14 @@ import { useAuth } from "@/lib/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandBar } from "@/components/command-bar";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
-import { LogOut, Home, KanbanSquare, Users } from "lucide-react";
+import { LogOut, Home, KanbanSquare, Users, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const NAV_ITEMS = [
   { name: "Dashboard", href: "/", icon: Home },
   { name: "Board", href: "/board", icon: KanbanSquare },
   { name: "Members", href: "/members", icon: Users },
+  { name: "Usage", href: "/usage", icon: Activity },
 ];
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
