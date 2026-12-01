@@ -35,7 +35,7 @@ export const envSchema = z
     GEMINI_EMBED_MODEL: z.string().min(1).default("gemini-embedding-001"),
     EVAL_GEMMA_MODEL: z.string().trim().default("gemma-4-31b-it"),
     GROQ_API_KEY: z.string().trim().default(""),
-    EVAL_GROQ_MODEL: z.string().trim().default("llama-3.3-70b-versatile"),
+    EVAL_GROQ_MODEL: z.string().trim().default("openai/gpt-oss-120b"),
     EMBED_DIMENSIONS: z.coerce.number().int().positive().default(768),
     VECTOR_INDEX_NAME: z.string().min(1).default("rag_chunks_vector"),
     ASK_TOP_K: z.coerce.number().int().positive().default(5),

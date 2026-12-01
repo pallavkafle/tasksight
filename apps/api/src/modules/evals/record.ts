@@ -41,6 +41,7 @@ export interface EvalCall {
   tokensOut: number;
   latencyMs: number;
   errorCode?: string;
+  errorMessage?: string;
 }
 
 export interface EvalStop {
@@ -69,7 +70,7 @@ export interface LiveProviderResult {
 }
 
 function safeError(error: unknown): string {
-  if (error instanceof LlmError) return `LLM ${error.reason}`;
+  if (error instanceof LlmError) return `LLM ${error.reason}: ${error.message}`;
   if (error instanceof Error) return error.message;
   return "Unknown evaluation error";
 }
@@ -141,6 +142,7 @@ export class BudgetedEvalProvider implements LlmProvider {
         tokensOut: 0,
         latencyMs: Math.max(0, Math.round(performance.now() - started)),
         errorCode: error instanceof LlmError ? error.reason : "provider",
+        errorMessage: safeError(error),
       });
       if (error instanceof LlmError && error.reason === "rate_limited") {
         this.stop = { reason: "rate_limited", message: "Provider returned HTTP 429" };
@@ -430,6 +432,15 @@ export async function runLiveProviderEvaluation(options: {
   }
 
   const metrics = evaluateReplayData(cases, fixtures);
+  const providerFailures = new Map<string, number>();
+  for (const call of provider.calls) {
+    if (!call.errorCode) continue;
+    const detail = call.errorMessage ?? `LLM ${call.errorCode}`;
+    providerFailures.set(detail, (providerFailures.get(detail) ?? 0) + 1);
+  }
+  for (const [detail, count] of providerFailures) {
+    errors.push(`Provider request failures (${count}): ${detail}`);
+  }
   const passed =
     metrics.passed &&
     agent.passed &&

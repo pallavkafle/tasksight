@@ -140,6 +140,19 @@ describe("live eval case selection and call budget", () => {
     });
     expect(fake.generateCalls).toHaveLength(1);
   });
+
+  it("retains safe provider failure details for live report diagnostics", async () => {
+    const provider = new BudgetedEvalProvider(
+      new FakeProvider().queueGenerate(new LlmError("provider", "Gemini returned HTTP 400")),
+    );
+
+    await expect(provider.generate({ prompt: "diagnostic" })).rejects.toThrow();
+
+    expect(provider.calls[0]).toMatchObject({
+      errorCode: "provider",
+      errorMessage: "LLM provider: Gemini returned HTTP 400",
+    });
+  });
 });
 
 describe("agent final database state evaluation", () => {
