@@ -2,9 +2,9 @@
 
 Generated: 2026-12-01T04:02:29.235Z
 
-| Provider | Model | Calls | JSON | Fields | Retrieval@5 | Grounded | Injection | Agent DB | Est. cost | p95 latency | Status |
-|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|
-| Gemini Flash Lite | gemini-3.1-flash-lite | 1/50 | 100.0% | 1.7% | 0.0% | 0.0% | 0.0% | FAIL | unpriced | 785 ms | FAIL |
+| Provider          | Model                 | Calls |   JSON | Fields | Retrieval@5 | Grounded | Injection | Agent DB | Est. cost | p95 latency | Status |
+| ----------------- | --------------------- | ----: | -----: | -----: | ----------: | -------: | --------: | -------- | --------: | ----------: | ------ |
+| Gemini Flash Lite | gemini-3.1-flash-lite |  1/50 | 100.0% |   1.7% |        0.0% |     0.0% |      0.0% | FAIL     |  unpriced |      785 ms | FAIL   |
 
 Ordinary live cases: 48; agent final-state evaluation: up to 2 calls; per-provider cap: 50.
 Unpriced models are reported as `unpriced`, never as $0.
