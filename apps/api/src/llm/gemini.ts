@@ -11,6 +11,8 @@ import {
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 // Never make a request wait longer than this because of a retry.
 const MAX_WAIT_MS = 15_000;
+const PAID_USAGE_PATTERN =
+  /payment required|paid usage|payment method|billing|insufficient credits|add credits|buy credits|upgrade.{0,20}plan/i;
 
 export interface GeminiOptions {
   apiKey: string;
@@ -199,6 +201,12 @@ export class GeminiProvider implements LlmProvider {
     const text = await res.text().catch(() => "");
     const retryAfterMs = parseRetryAfter(res.headers.get("retry-after"));
 
+    if (status === 402 || PAID_USAGE_PATTERN.test(text)) {
+      return {
+        kind: "fatal",
+        error: new LlmError("provider", "Gemini requested paid usage; stopping evaluation"),
+      };
+    }
     if (status === 429 && /PerDay/i.test(text)) {
       return { kind: "fatal", error: new LlmError("quota", "Gemini daily quota reached") };
     }
