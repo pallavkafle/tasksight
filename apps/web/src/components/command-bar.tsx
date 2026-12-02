@@ -7,29 +7,25 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth-context";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchApi } from "@/lib/api";
+import { ApiError, fetchApi } from "@/lib/api";
 import { TaskDialog } from "@/components/task-dialog";
-import { Task } from "@tasksight/shared";
-
-// Frozen 3.3 Contract
-type ParsedTaskResponse = {
-  task: {
-    title: string;
-    priority: "low" | "medium" | "high";
-    dueDate: string | null;
-    labels: string[];
-  };
-  fromSample: boolean;
-};
+import {
+  parseTaskResponseSchema,
+  type ParseTaskResponse,
+  type Task,
+} from "@tasksight/shared";
+import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 
 export function CommandBar() {
   const { workspaceId } = useAuth();
+  const { role } = useWorkspaceDetail();
   const queryClient = useQueryClient();
   const [value, setValue] = useState("");
   const [isParsing, setIsParsing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [confirmChip, setConfirmChip] = useState<ParsedTaskResponse | null>(null);
+  const [confirmChip, setConfirmChip] = useState<ParseTaskResponse | null>(null);
   const [fallbackTask, setFallbackTask] = useState<Task | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -43,13 +39,16 @@ export function CommandBar() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  if (role !== "owner" && role !== "member") return null;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!value.trim() || !workspaceId) return;
 
+    setSaveError(null);
     setIsParsing(true);
     try {
-      const parsed = await fetchApi<ParsedTaskResponse>("/ai/parse-task", {
+      const response = await fetchApi<unknown>("/ai/parse-task", {
         method: "POST",
         body: JSON.stringify({
           text: value,
@@ -57,7 +56,11 @@ export function CommandBar() {
           workspaceId: workspaceId,
         }),
       });
-      setConfirmChip(parsed);
+      const parsed = parseTaskResponseSchema.safeParse(response);
+      if (!parsed.success) {
+        throw new ApiError("INTERNAL", "Unexpected response from the server");
+      }
+      setConfirmChip(parsed.data);
     } catch {
       const fakeTask = {
         title: value,
@@ -93,8 +96,11 @@ export function CommandBar() {
       queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
       setConfirmChip(null);
       setValue("");
+      setSaveError(null);
     } catch (err) {
-      console.error("Failed to save task", err);
+      setSaveError(
+        err instanceof ApiError ? err.message : "Failed to save task. Please try again.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -109,7 +115,12 @@ export function CommandBar() {
         readOnly={false}
       />
 
-      <div className="fixed bottom-6 left-1/2 z-50 w-full max-w-2xl -translate-x-1/2 px-4 flex flex-col gap-2">
+      <div className="fixed bottom-20 left-1/2 z-50 w-full max-w-2xl -translate-x-1/2 px-4 flex flex-col gap-2 md:bottom-6">
+        {saveError && (
+          <p role="alert" className="text-sm text-destructive">
+            {saveError}
+          </p>
+        )}
         {confirmChip && (
           <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-background/90 p-3 shadow-lg backdrop-blur-md animate-in slide-in-from-bottom-2 fade-in">
             <div className="flex items-center gap-3">
@@ -154,7 +165,10 @@ export function CommandBar() {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => setConfirmChip(null)}
+                onClick={() => {
+                  setConfirmChip(null);
+                  setSaveError(null);
+                }}
                 disabled={isSaving}
               >
                 <X className="h-4 w-4" />
@@ -184,7 +198,7 @@ export function CommandBar() {
             ref={inputRef}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="Ask Insight or type a task (Ctrl+K)..."
+            placeholder="Describe a task, e.g. submit report Friday, high priority (Ctrl+K)"
             className="border-0 bg-transparent shadow-none focus-visible:ring-0 text-base"
             disabled={isParsing}
           />
