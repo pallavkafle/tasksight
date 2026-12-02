@@ -84,11 +84,32 @@ async function send(
 }
 
 export async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  return handleResponse<T>(await requestWithRefresh(endpoint, options));
+}
+
+export async function fetchApiText(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<{ text: string; headers: Headers }> {
+  const res = await requestWithRefresh(endpoint, options);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const err = data.error || {};
+    throw new ApiError(
+      err.code || "INTERNAL",
+      err.message || "An unexpected error occurred",
+      err.details,
+    );
+  }
+  return { text: await res.text(), headers: res.headers };
+}
+
+async function requestWithRefresh(endpoint: string, options: RequestInit): Promise<Response> {
   const tokenUsed = inMemoryToken;
   const res = await send(endpoint, options, tokenUsed);
 
   if (res.status !== 401 || isAuthEndpoint(endpoint)) {
-    return handleResponse<T>(res);
+    return res;
   }
 
   // The access token is missing or expired. Refresh once, then replay the request once.
@@ -103,12 +124,12 @@ export async function fetchApi<T>(endpoint: string, options: RequestInit = {}): 
   }
   if (outcome.status === "rejected") {
     notifyAuthFailure();
-    return handleResponse<T>(res);
+    return res;
   }
 
   const retry = await send(endpoint, options, outcome.token);
   if (retry.status === 401) notifyAuthFailure();
-  return handleResponse<T>(retry);
+  return retry;
 }
 
 // SINGLE-FLIGHT REFRESH: requests that get a 401 at the same time share one refresh call.
