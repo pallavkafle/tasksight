@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  ApiError,
-  fetchApi,
-  fetchApiText,
-  setAccessToken,
-  setAuthFailureHandler,
-} from "./api";
+import { ApiError, fetchApi, fetchApiText, setAccessToken, setAuthFailureHandler } from "./api";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -119,7 +113,9 @@ describe("API client", () => {
     const first = fetchApi<{ value: string }>("/first");
     const second = fetchApi<{ value: string }>("/second");
     await vi.waitFor(() => {
-      expect(fetchMock.mock.calls.filter(([input]) => String(input) === "/api/auth/refresh")).toHaveLength(1);
+      expect(
+        fetchMock.mock.calls.filter(([input]) => String(input) === "/api/auth/refresh"),
+      ).toHaveLength(1);
     });
 
     resolveRefresh(jsonResponse({ accessToken: "new-token" }));

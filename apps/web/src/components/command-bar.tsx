@@ -9,11 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, fetchApi } from "@/lib/api";
 import { TaskDialog } from "@/components/task-dialog";
-import {
-  parseTaskResponseSchema,
-  type ParseTaskResponse,
-  type Task,
-} from "@tasksight/shared";
+import { parseTaskResponseSchema, type ParseTaskResponse, type Task } from "@tasksight/shared";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 
 export function CommandBar() {
