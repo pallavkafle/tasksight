@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { fetchApiText } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send, Bot, User, Loader2, Sparkles } from "lucide-react";
@@ -33,24 +34,15 @@ export default function ChatPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`/api/ai/ask`, {
+      const response = await fetchApiText("/ai/ask", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({ workspaceId, question: userMsg }),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error?.message || "Failed to get answer");
-      }
-
-      const answerText = await response.text();
       const isSample = response.headers.get("X-Ask-From-Sample") === "true";
 
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: answerText, fromSample: isSample },
+        { role: "assistant", content: response.text, fromSample: isSample },
       ]);
     } catch (err) {
       setMessages((prev) => [
