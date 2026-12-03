@@ -7,5 +7,6 @@ coverage
 .env.*
 !.env.example
 *.log
+evals/fixtures/live/
 .DS_Store
 .vscode/

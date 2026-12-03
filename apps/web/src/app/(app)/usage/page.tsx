@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchApi } from "@/lib/api";
-import { aiUsageResponseSchema, AiUsageResponse } from "@tasksight/shared";
+import { aiUsageResponseSchema } from "@tasksight/shared";
 import { AiUsageDashboard } from "@/components/ai-usage-dashboard";
 import { Button } from "@/components/ui/button";
 import { Activity } from "lucide-react";
@@ -19,7 +19,7 @@ export default function UsagePage() {
       if (!parsed.success) {
         throw new Error("Invalid response format from server");
       }
-      return parsed.data as AiUsageResponse;
+      return parsed.data;
     },
   });
 
