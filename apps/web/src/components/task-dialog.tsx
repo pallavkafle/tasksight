@@ -100,9 +100,7 @@ function TaskForm({
     task ? task.priority : (initialValues?.priority ?? "medium"),
   );
   const [dueDate, setDueDate] = useState(
-    task
-      ? (task.dueDate?.slice(0, 10) ?? "")
-      : (initialValues?.dueDate?.slice(0, 10) ?? ""),
+    task ? (task.dueDate?.slice(0, 10) ?? "") : (initialValues?.dueDate?.slice(0, 10) ?? ""),
   );
   const [labelsText, setLabelsText] = useState(
     task ? task.labels.join(", ") : (initialValues?.labels ?? []).join(", "),
