@@ -9,6 +9,7 @@ import { sampleFor } from "../../llm/samples";
 import { Task } from "../../models/Task";
 import { MongoVectorRepo } from "../embeddings/mongoVectorRepo";
 import type { VectorRepo } from "../embeddings/vectorRepo";
+import { sanitizePromptText } from "./promptText";
 
 const SYSTEM = `Answer using only the task records in <task id="..."> elements.
 If the records do not contain the answer, say you do not know.
@@ -24,15 +25,6 @@ export interface AskResult {
 
 interface AskDeps {
   vectorRepo?: VectorRepo;
-}
-
-function sanitize(text: string, tag: "question" | "task"): string {
-  let out = "";
-  for (const ch of text) {
-    const code = ch.charCodeAt(0);
-    out += code < 32 || code === 127 ? " " : ch;
-  }
-  return out.replace(new RegExp(`</${tag}>`, "gi"), `[/${tag}]`).trim();
 }
 
 function stripCitations(text: string): string {
@@ -84,7 +76,7 @@ export async function answerAsk(
   userId: string,
   deps: AskDeps = {},
 ): Promise<AskResult> {
-  const question = sanitize(input.question, "question");
+  const question = sanitizePromptText(input.question, ["question"]);
   if (!question) {
     throw new AppError("VALIDATION_ERROR", "Invalid request body", [
       { path: "question", message: "Question cannot be blank" },
@@ -112,7 +104,9 @@ export async function answerAsk(
     if (!isObjectIdOrHexString(result.taskId)) continue;
     const taskId = new mongoose.Types.ObjectId(result.taskId).toString();
     retrievedIds.add(taskId.toLowerCase());
-    records.push(`<task id="${taskId}">\n${sanitize(result.text, "task")}\n</task>`);
+    records.push(
+      `<task id="${taskId}">\n${sanitizePromptText(result.text, ["task"])}\n</task>`,
+    );
   }
 
   const output = await llm.generate(
