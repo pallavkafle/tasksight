@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
+  SUBTASK_MAX,
   agentProposalResponseSchema,
   createTaskSchema,
   taskPrioritySchema,
@@ -20,6 +21,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
 import { describeApproval } from "@/lib/agent-approval";
+import { mergeSubtasks } from "@/lib/subtasks";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SubtaskEditor } from "@/components/subtask-editor";
+import { SubtaskSuggestions } from "@/components/subtask-suggestions";
 import { DiffView } from "@/components/agent-diff-view";
 import { Bot } from "lucide-react";
 
@@ -399,6 +402,14 @@ function TaskForm({
         readOnly={readOnly}
         error={fieldErrors.subtasks}
       />
+      {task && !readOnly && workspaceId && (
+        <SubtaskSuggestions
+          workspaceId={workspaceId}
+          taskId={task.id}
+          existingCount={subtasks.length}
+          onAdd={(titles) => setSubtasks((current) => mergeSubtasks(current, titles, SUBTASK_MAX))}
+        />
+      )}
 
       {formError && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
