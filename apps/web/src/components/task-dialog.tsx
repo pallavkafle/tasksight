@@ -51,6 +51,13 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 const selectClass =
   "h-8 w-full rounded-lg border border-input bg-card px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 
+type TaskDialogInitialValues = {
+  title?: string;
+  priority?: TaskPriority;
+  dueDate?: string | null;
+  labels?: string[];
+};
+
 function parseLabels(text: string): string[] {
   const seen = new Set<string>();
   for (const part of text.split(",")) {
@@ -72,22 +79,34 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 function TaskForm({
   task,
   readOnly,
+  initialValues,
+  onSaved,
   onClose,
 }: {
   task: Task | null;
   readOnly: boolean;
+  initialValues?: TaskDialogInitialValues;
+  onSaved?: () => void;
   onClose: () => void;
 }) {
   const { workspaceId } = useAuth();
   const { members } = useWorkspaceDetail();
   const queryClient = useQueryClient();
 
-  const [title, setTitle] = useState(task?.title ?? "");
+  const [title, setTitle] = useState(task ? task.title : (initialValues?.title ?? ""));
   const [description, setDescription] = useState(task?.description ?? "");
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? "todo");
-  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "medium");
-  const [dueDate, setDueDate] = useState(task?.dueDate ? task.dueDate.slice(0, 10) : "");
-  const [labelsText, setLabelsText] = useState(task ? task.labels.join(", ") : "");
+  const [priority, setPriority] = useState<TaskPriority>(
+    task ? task.priority : (initialValues?.priority ?? "medium"),
+  );
+  const [dueDate, setDueDate] = useState(
+    task
+      ? (task.dueDate?.slice(0, 10) ?? "")
+      : (initialValues?.dueDate?.slice(0, 10) ?? ""),
+  );
+  const [labelsText, setLabelsText] = useState(
+    task ? task.labels.join(", ") : (initialValues?.labels ?? []).join(", "),
+  );
   const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? "");
   const [subtasks, setSubtasks] = useState<Subtask[]>(task?.subtasks ?? []);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -121,6 +140,7 @@ function TaskForm({
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
+      onSaved?.();
       onClose();
     },
     onError: (err) => applyApiError(err, "Could not save the task"),
@@ -448,19 +468,25 @@ export function TaskDialog({
   onOpenChange,
   task,
   readOnly,
+  initialValues,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   task: Task | null;
   readOnly: boolean;
+  initialValues?: TaskDialogInitialValues;
+  onSaved?: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <TaskForm
-          key={task?.id ?? "new"}
+          key={task?.id ?? `new:${initialValues?.title ?? ""}`}
           task={task}
           readOnly={readOnly}
+          initialValues={initialValues}
+          onSaved={onSaved}
           onClose={() => onOpenChange(false)}
         />
       </DialogContent>
