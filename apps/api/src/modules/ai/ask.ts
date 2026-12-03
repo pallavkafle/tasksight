@@ -104,9 +104,7 @@ export async function answerAsk(
     if (!isObjectIdOrHexString(result.taskId)) continue;
     const taskId = new mongoose.Types.ObjectId(result.taskId).toString();
     retrievedIds.add(taskId.toLowerCase());
-    records.push(
-      `<task id="${taskId}">\n${sanitizePromptText(result.text, ["task"])}\n</task>`,
-    );
+    records.push(`<task id="${taskId}">\n${sanitizePromptText(result.text, ["task"])}\n</task>`);
   }
 
   const output = await llm.generate(
