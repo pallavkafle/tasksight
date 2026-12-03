@@ -20,6 +20,7 @@ import { getLlm } from "../../llm";
 import { AgentProposal } from "../../models/AgentProposal";
 import { Task } from "../../models/Task";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
+import { sanitizePromptText } from "./promptText";
 
 const modelActionSchema = z.discriminatedUnion("tool", [
   z
@@ -72,15 +73,6 @@ Use only supplied task IDs. Use generate_subtasks for concise, actionable checkl
 Use reschedule_overdue only for an unfinished task whose due date is before now; choose a future ISO date.
 Never propose changes to completed tasks. Do not repeat existing subtasks.
 Each action must have a short user-facing description.`;
-
-function sanitize(text: string): string {
-  let out = "";
-  for (const ch of text) {
-    const code = ch.charCodeAt(0);
-    out += code < 32 || code === 127 ? " " : ch;
-  }
-  return out.replace(/<\/task_data>/gi, "[/task_data]").trim();
-}
 
 function displaySubtasks(subtasks: Subtask[]): string {
   return subtasks.length
@@ -218,8 +210,9 @@ export async function createProposal(
   userId: string,
 ): Promise<AgentProposalResponse> {
   const tasks = await loadTasks(input);
-  const basePrompt = `<task_data>\n${sanitize(
+  const basePrompt = `<task_data>\n${sanitizePromptText(
     JSON.stringify({ now: new Date().toISOString(), tasks }),
+    ["task_data"],
   )}\n</task_data>`;
   const llm = getLlm();
   let prompt = basePrompt;
