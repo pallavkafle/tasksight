@@ -2,6 +2,7 @@ import { z } from "zod";
 import { parsedTaskSchema, type ParseTaskRequest, type ParseTaskResponse } from "@tasksight/shared";
 import { AppError } from "../../errors/AppError";
 import { getLlm } from "../../llm";
+import { sanitizePromptText } from "./promptText";
 
 interface ParseTaskDeps {
   now?: () => Date;
@@ -16,15 +17,6 @@ Output ONLY JSON with these keys:
 - labels: array of short strings
 Weekday names mean the NEXT such day after today. "today" and "tomorrow" are literal.
 Default priority is "medium" when not stated.`;
-
-function sanitize(text: string): string {
-  let out = "";
-  for (const ch of text) {
-    const code = ch.charCodeAt(0);
-    out += code < 32 || code === 127 ? " " : ch;
-  }
-  return out.replace(/<\/task_text>/gi, "[/task_text]").trim();
-}
 
 function todayInTz(d: Date, tz: string): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -73,7 +65,7 @@ export async function parseTask(
 ): Promise<ParseTaskResponse> {
   const now = (deps.now ?? (() => new Date()))();
   const tz = input.tz;
-  const basePrompt = `Today is ${weekdayInTz(now, tz)} ${todayInTz(now, tz)}.\n\n<task_text>\n${sanitize(input.text)}\n</task_text>`;
+  const basePrompt = `Today is ${weekdayInTz(now, tz)} ${todayInTz(now, tz)}.\n\n<task_text>\n${sanitizePromptText(input.text, ["task_text"])}\n</task_text>`;
 
   const llm = getLlm();
   const ctx = {
