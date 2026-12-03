@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   WORKSPACE_ROLES,
   addMemberSchema,
   createWorkspaceSchema,
-  workspaceDetailSchema,
   workspaceRoleSchema,
   type WorkspaceRole,
 } from "@tasksight/shared";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
+import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +29,7 @@ function errorMessage(err: unknown, fallback: string): string {
 export default function MembersPage() {
   const { user, workspaces, workspaceId, refreshWorkspaces } = useAuth();
   const queryClient = useQueryClient();
+  const { members, role, isLoading, error } = useWorkspaceDetail();
 
   const [newName, setNewName] = useState("");
   const [newNameError, setNewNameError] = useState<string | null>(null);
@@ -37,17 +38,6 @@ export default function MembersPage() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["workspace", workspaceId],
-    queryFn: async () => {
-      const raw = await fetchApi<unknown>(`/workspaces/${workspaceId}`);
-      const parsed = workspaceDetailSchema.safeParse(raw);
-      if (!parsed.success) throw new ApiError("INTERNAL", "Unexpected response from the server");
-      return parsed.data;
-    },
-    enabled: !!workspaceId,
-  });
 
   const createMutation = useMutation({
     mutationFn: (name: string) =>
@@ -134,9 +124,7 @@ export default function MembersPage() {
     inviteMutation.mutate(parsed.data);
   }
 
-  const members = data?.members ?? [];
-  const me = members.find((m) => m.userId === user?.id);
-  const isOwner = me?.role === "owner";
+  const isOwner = role === "owner";
   const ownerCount = members.filter((m) => m.role === "owner").length;
   const currentName = workspaces.find((w) => w.id === workspaceId)?.name;
 
