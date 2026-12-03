@@ -236,6 +236,10 @@ function TaskForm({
   if (proposal) {
     return (
       <>
+        <DialogHeader>
+          <DialogTitle>Review proposed changes</DialogTitle>
+          <DialogDescription>Review the suggested changes before approving them.</DialogDescription>
+        </DialogHeader>
         {approvalMessage && (
           <p role="status" className="mb-3 rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
             {approvalMessage}
