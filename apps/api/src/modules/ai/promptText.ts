@@ -6,7 +6,7 @@ export function sanitizePromptText(text: string, closingTags: readonly string[])
   }
 
   for (const tag of closingTags) {
-    out = out.replace(new RegExp(`</${tag}>`, "gi"), `[/${tag}]`);
+    out = out.replace(new RegExp(`</${tag}\\s*>`, "gi"), `[/${tag}]`);
   }
 
   return out.trim();

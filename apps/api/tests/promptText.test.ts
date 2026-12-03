@@ -16,8 +16,8 @@ describe("sanitizePromptText", () => {
     );
   });
 
-  it("leaves a closing tag with whitespace before the bracket unchanged", () => {
-    expect(sanitizePromptText("</task_text >", ["task_text"])).toBe("</task_text >");
+  it("neutralizes a closing tag with whitespace before the bracket", () => {
+    expect(sanitizePromptText("</task_text >", ["task_text"])).toBe("[/task_text]");
   });
 
   it("leaves text without closing tags unchanged", () => {
