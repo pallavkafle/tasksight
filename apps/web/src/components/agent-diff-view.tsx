@@ -4,23 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, X, Bot, AlertCircle, Loader2 } from "lucide-react";
-
-export interface AgentAction {
-  id: string;
-  tool: string;
-  description: string;
-  taskTitle: string;
-  before: string;
-  after: string;
-}
-
-export interface AgentProposal {
-  id: string;
-  actions: AgentAction[];
-}
+import type { AgentProposalResponse } from "@tasksight/shared";
 
 interface DiffViewProps {
-  proposal: AgentProposal;
+  proposal: AgentProposalResponse["proposal"];
   onApprove: () => void;
   onReject: () => void;
   isApproving: boolean;

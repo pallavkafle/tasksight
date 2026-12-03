@@ -5,10 +5,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
+  agentProposalResponseSchema,
   createTaskSchema,
   taskPrioritySchema,
   taskStatusSchema,
   updateTaskSchema,
+  type AgentApproveResponse,
+  type AgentProposalResponse,
   type Subtask,
   type Task,
   type TaskPriority,
@@ -16,6 +19,7 @@ import {
 } from "@tasksight/shared";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
+import { describeApproval } from "@/lib/agent-approval";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SubtaskEditor } from "@/components/subtask-editor";
-import { DiffView, type AgentProposal } from "@/components/agent-diff-view";
+import { DiffView } from "@/components/agent-diff-view";
 import { Bot } from "lucide-react";
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
@@ -46,6 +50,13 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 
 const selectClass =
   "h-8 w-full rounded-lg border border-input bg-card px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
+
+type TaskDialogInitialValues = {
+  title?: string;
+  priority?: TaskPriority;
+  dueDate?: string | null;
+  labels?: string[];
+};
 
 function parseLabels(text: string): string[] {
   const seen = new Set<string>();
@@ -68,22 +79,32 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 function TaskForm({
   task,
   readOnly,
+  initialValues,
+  onSaved,
   onClose,
 }: {
   task: Task | null;
   readOnly: boolean;
+  initialValues?: TaskDialogInitialValues;
+  onSaved?: () => void;
   onClose: () => void;
 }) {
   const { workspaceId } = useAuth();
   const { members } = useWorkspaceDetail();
   const queryClient = useQueryClient();
 
-  const [title, setTitle] = useState(task?.title ?? "");
+  const [title, setTitle] = useState(task ? task.title : (initialValues?.title ?? ""));
   const [description, setDescription] = useState(task?.description ?? "");
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? "todo");
-  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "medium");
-  const [dueDate, setDueDate] = useState(task?.dueDate ? task.dueDate.slice(0, 10) : "");
-  const [labelsText, setLabelsText] = useState(task ? task.labels.join(", ") : "");
+  const [priority, setPriority] = useState<TaskPriority>(
+    task ? task.priority : (initialValues?.priority ?? "medium"),
+  );
+  const [dueDate, setDueDate] = useState(
+    task ? (task.dueDate?.slice(0, 10) ?? "") : (initialValues?.dueDate?.slice(0, 10) ?? ""),
+  );
+  const [labelsText, setLabelsText] = useState(
+    task ? task.labels.join(", ") : (initialValues?.labels ?? []).join(", "),
+  );
   const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? "");
   const [subtasks, setSubtasks] = useState<Subtask[]>(task?.subtasks ?? []);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -91,9 +112,9 @@ function TaskForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Agent state
-  const [proposal, setProposal] = useState<AgentProposal | null>(null);
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [proposal, setProposal] = useState<AgentProposalResponse | null>(null);
   const [agentError, setAgentError] = useState<string | null>(null);
+  const [approvalMessage, setApprovalMessage] = useState<string | null>(null);
 
   function applyApiError(err: unknown, fallback: string) {
     if (err instanceof ApiError) {
@@ -117,6 +138,7 @@ function TaskForm({
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
+      onSaved?.();
       onClose();
     },
     onError: (err) => applyApiError(err, "Could not save the task"),
@@ -133,34 +155,41 @@ function TaskForm({
   });
 
   const proposeMutation = useMutation({
-    mutationFn: () =>
-      fetchApi<AgentProposal>("/ai/agent/propose", {
+    mutationFn: async (savedTask: Task) => {
+      if (!workspaceId) throw new ApiError("VALIDATION_ERROR", "Select a workspace first");
+      const response = await fetchApi<unknown>("/ai/agent/propose", {
         method: "POST",
-        body: JSON.stringify({ workspaceId, taskIds: [task?.id] }),
-      }),
-    onSuccess: (data) => setProposal(data),
+        body: JSON.stringify({ workspaceId, taskIds: [savedTask.id] }),
+      });
+      const parsed = agentProposalResponseSchema.safeParse(response);
+      if (!parsed.success) {
+        throw new ApiError("INTERNAL", "The server returned an invalid proposal");
+      }
+      return parsed.data;
+    },
+    onSuccess: (data) => {
+      setProposal(data);
+      setApprovalMessage(null);
+    },
     onError: (err) =>
       setAgentError(err instanceof ApiError ? err.message : "Could not generate proposal"),
   });
 
   const approveMutation = useMutation({
-    mutationFn: () =>
-      fetchApi("/ai/agent/approve", {
+    mutationFn: (serverProposal: AgentProposalResponse) =>
+      fetchApi<AgentApproveResponse>("/ai/agent/approve", {
         method: "POST",
-        body: JSON.stringify({ proposalId: proposal?.id, idempotencyKey }),
+        body: JSON.stringify({
+          proposalId: serverProposal.proposal.id,
+          idempotencyKey: serverProposal.idempotencyKey,
+        }),
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
-      onClose();
+      setAgentError(null);
+      setApprovalMessage(describeApproval(result).message);
     },
-    onError: (err) => {
-      if (err instanceof ApiError && err.code === "CONFLICT") {
-        setAgentError("This proposal is stale or expired. Refreshing tasks.");
-        queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
-      } else {
-        setAgentError(err instanceof ApiError ? err.message : "Failed to approve");
-      }
-    },
+    onError: (err) => setAgentError(err instanceof ApiError ? err.message : "Failed to approve"),
   });
 
   function handleSubmit(e: React.FormEvent) {
@@ -206,19 +235,31 @@ function TaskForm({
 
   if (proposal) {
     return (
-      <DiffView
-        proposal={proposal}
-        onApprove={() => {
-          setAgentError(null);
-          approveMutation.mutate();
-        }}
-        onReject={() => {
-          setProposal(null);
-          setAgentError(null);
-        }}
-        isApproving={approveMutation.isPending}
-        error={agentError}
-      />
+      <>
+        <DialogHeader>
+          <DialogTitle>Review proposed changes</DialogTitle>
+          <DialogDescription>Review the suggested changes before approving them.</DialogDescription>
+        </DialogHeader>
+        {approvalMessage && (
+          <p role="status" className="mb-3 rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+            {approvalMessage}
+          </p>
+        )}
+        <DiffView
+          proposal={proposal.proposal}
+          onApprove={() => {
+            setAgentError(null);
+            approveMutation.mutate(proposal);
+          }}
+          onReject={() => {
+            setProposal(null);
+            setAgentError(null);
+            setApprovalMessage(null);
+          }}
+          isApproving={approveMutation.isPending}
+          error={agentError}
+        />
+      </>
     );
   }
 
@@ -401,7 +442,8 @@ function TaskForm({
               variant="secondary"
               onClick={() => {
                 setAgentError(null);
-                proposeMutation.mutate();
+                setApprovalMessage(null);
+                if (task) proposeMutation.mutate(task);
               }}
               disabled={proposeMutation.isPending}
             >
@@ -428,19 +470,25 @@ export function TaskDialog({
   onOpenChange,
   task,
   readOnly,
+  initialValues,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   task: Task | null;
   readOnly: boolean;
+  initialValues?: TaskDialogInitialValues;
+  onSaved?: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <TaskForm
-          key={task?.id ?? "new"}
+          key={task?.id ?? `new:${initialValues?.title ?? ""}`}
           task={task}
           readOnly={readOnly}
+          initialValues={initialValues}
+          onSaved={onSaved}
           onClose={() => onOpenChange(false)}
         />
       </DialogContent>

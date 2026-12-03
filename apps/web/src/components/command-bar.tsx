@@ -8,8 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, fetchApi } from "@/lib/api";
+import { shouldOpenManualForm } from "@/lib/quick-add";
 import { TaskDialog } from "@/components/task-dialog";
-import { parseTaskResponseSchema, type ParseTaskResponse, type Task } from "@tasksight/shared";
+import { parseTaskResponseSchema, type ParseTaskResponse } from "@tasksight/shared";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 
 export function CommandBar() {
@@ -20,7 +21,7 @@ export function CommandBar() {
   const [isParsing, setIsParsing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmChip, setConfirmChip] = useState<ParseTaskResponse | null>(null);
-  const [fallbackTask, setFallbackTask] = useState<Task | null>(null);
+  const [isManualFormOpen, setIsManualFormOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -57,19 +58,14 @@ export function CommandBar() {
         throw new ApiError("INTERNAL", "Unexpected response from the server");
       }
       setConfirmChip(parsed.data);
-    } catch {
-      const fakeTask = {
-        title: value,
-        description: "",
-        status: "todo",
-        priority: "medium",
-        dueDate: null,
-        labels: [],
-        subtasks: [],
-        assigneeId: null,
-        id: "",
-      } as unknown as Task;
-      setFallbackTask(fakeTask);
+    } catch (err) {
+      if (shouldOpenManualForm(err)) {
+        setIsManualFormOpen(true);
+      } else {
+        setSaveError(
+          err instanceof ApiError ? err.message : "Could not create a task from that text.",
+        );
+      }
     } finally {
       setIsParsing(false);
     }
@@ -105,9 +101,11 @@ export function CommandBar() {
   return (
     <>
       <TaskDialog
-        open={!!fallbackTask}
-        onOpenChange={(open) => !open && setFallbackTask(null)}
-        task={fallbackTask}
+        open={isManualFormOpen}
+        onOpenChange={setIsManualFormOpen}
+        task={null}
+        initialValues={{ title: value }}
+        onSaved={() => setValue("")}
         readOnly={false}
       />
 
