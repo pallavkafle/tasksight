@@ -131,6 +131,8 @@ describe("AI and task stats response contracts", () => {
     const proposed = agentProposalResponseSchema.safeParse(proposedResponse.body);
     expect(proposed.success).toBe(true);
     if (!proposed.success) return;
+    const proposedAction = proposed.data.proposal.actions[0];
+    if (!proposedAction) throw new Error("Expected a proposed action");
 
     const approveRequest = {
       proposalId: proposed.data.proposal.id,
@@ -146,7 +148,7 @@ describe("AI and task stats response contracts", () => {
     if (!applied.success) return;
     expect(applied.data).toMatchObject({
       alreadyApproved: false,
-      appliedActionIds: [proposed.data.proposal.actions[0].id],
+      appliedActionIds: [proposedAction.id],
       staleActionIds: [],
     });
 

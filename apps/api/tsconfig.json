@@ -5,10 +5,7 @@
   },
   "include": [
     "src",
-    "tests/evals.test.ts",
-    "tests/evals-record.test.ts",
-    "tests/llm-gemini.test.ts",
-    "tests/llm-groq.test.ts",
+    "tests",
     "../../evals/run.ts",
     "../../evals/record.ts"
   ]
