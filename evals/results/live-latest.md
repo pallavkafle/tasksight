@@ -1,6 +1,7 @@
 Status: INCOMPLETE
 
 ## Provider completion
+
 - Gemini Flash Lite: 1/48 cases; stop reason: Provider indicated paid usage
 
 # Live provider comparison

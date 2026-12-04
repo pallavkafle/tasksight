@@ -15,14 +15,8 @@ describe("estimateCost", () => {
   });
 
   it("calculates the supplied paid-tier Gemini prices", () => {
-    expect(estimateCost("gemini-3.1-flash-lite", 1_000_000, 1_000_000)).toBeCloseTo(
-      1.75,
-      8,
-    );
-    expect(estimateCost("gemini-3.5-flash-lite", 1_000_000, 1_000_000)).toBeCloseTo(
-      2.80,
-      8,
-    );
+    expect(estimateCost("gemini-3.1-flash-lite", 1_000_000, 1_000_000)).toBeCloseTo(1.75, 8);
+    expect(estimateCost("gemini-3.5-flash-lite", 1_000_000, 1_000_000)).toBeCloseTo(2.8, 8);
     expect(estimateCost("gemini-3.1-flash-lite", 1_000, 500)).toBeCloseTo(0.001, 8);
     expect(estimateCost("gemini-embedding-001", 1_000_000, 0)).toBeCloseTo(0.15, 8);
   });
