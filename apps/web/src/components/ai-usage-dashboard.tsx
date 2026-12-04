@@ -39,7 +39,9 @@ export function AiUsageDashboard({ data }: { data: AiUsageResponse }) {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Estimated Cost</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Estimated Cost at paid-tier prices
+            </CardTitle>
             <DollarSign className="h-4 w-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
@@ -83,7 +85,7 @@ export function AiUsageDashboard({ data }: { data: AiUsageResponse }) {
               <tr>
                 <th className="px-4 py-3 font-medium">Feature</th>
                 <th className="px-4 py-3 font-medium text-right">Calls</th>
-                <th className="px-4 py-3 font-medium text-right">Cost</th>
+                <th className="px-4 py-3 font-medium text-right">Cost at paid-tier prices</th>
                 <th className="px-4 py-3 font-medium text-right">Tokens (In/Out)</th>
                 <th className="px-4 py-3 font-medium text-right">p95 Latency</th>
                 <th className="px-4 py-3 font-medium text-right">Cache / Samples</th>
