@@ -6,3 +6,7 @@ allowBuilds:
   esbuild: true
   "@node-rs/argon2": true
   mongodb-memory-server: true
+
+overrides:
+  "eslint>cross-spawn": "7.1.2"
+  "execa>cross-spawn": "7.1.2"
