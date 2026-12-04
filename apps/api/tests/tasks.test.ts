@@ -483,3 +483,4 @@ describe("task embedding side effects", () => {
 });
 
 const typecheckProof: number = "x";
+void typecheckProof;
