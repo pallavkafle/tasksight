@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import mongoose from "mongoose";
+import { envSchema } from "../src/config/env";
 import { AiLog } from "../src/models/AiLog";
 import { writeAiLog } from "../src/llm/log";
 import { estimateCost } from "../src/llm/pricing";
@@ -10,6 +11,31 @@ describe("estimateCost", () => {
   it("returns null for an unknown model, never 0", () => {
     expect(estimateCost("no-such-model", 1000, 1000)).toBeNull();
     expect(estimateCost("constructor", 1000, 1000)).toBeNull();
+    expect(estimateCost("__proto__", 1000, 1000)).toBeNull();
+  });
+
+  it("calculates the supplied paid-tier Gemini prices", () => {
+    expect(estimateCost("gemini-3.1-flash-lite", 1_000_000, 1_000_000)).toBeCloseTo(
+      1.75,
+      8,
+    );
+    expect(estimateCost("gemini-3.5-flash-lite", 1_000_000, 1_000_000)).toBeCloseTo(
+      2.80,
+      8,
+    );
+    expect(estimateCost("gemini-3.1-flash-lite", 1_000, 500)).toBeCloseTo(0.001, 8);
+    expect(estimateCost("gemini-embedding-001", 1_000_000, 0)).toBeCloseTo(0.15, 8);
+  });
+
+  it("keeps every default Gemini model priced", () => {
+    const defaults = envSchema.parse({
+      NODE_ENV: "test",
+      MONGODB_URI: "mongodb://placeholder-for-env-check",
+    });
+
+    expect(estimateCost(defaults.GEMINI_TEXT_MODEL, 1_000_000, 0)).not.toBeNull();
+    expect(estimateCost(defaults.GEMINI_FALLBACK_MODEL, 1_000_000, 0)).not.toBeNull();
+    expect(estimateCost(defaults.GEMINI_EMBED_MODEL, 1_000_000, 0)).not.toBeNull();
   });
 });
 
