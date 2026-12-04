@@ -466,7 +466,44 @@ function percent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-export function formatLiveReport(results: readonly LiveProviderResult[]): string {
+export function formatLiveReport(
+  results: readonly LiveProviderResult[],
+  expectedProviderNames: readonly string[] = results.map(({ name }) => name),
+): string {
+  const resultByName = new Map<string, LiveProviderResult>();
+  for (const result of results) resultByName.set(result.name, result);
+  const complete =
+    expectedProviderNames.length > 0 &&
+    expectedProviderNames.every((name) => {
+      const result = resultByName.get(name);
+      return (
+        result !== undefined &&
+        result.fixtures.length === ORDINARY_CALL_LIMIT &&
+        result.stop === null
+      );
+    });
+  const stoppedProvider = results.find((result) => result.stop !== null)?.name;
+  const providerCompletion = expectedProviderNames.map((name) => {
+    const result = resultByName.get(name);
+    if (!result) {
+      const reason = stoppedProvider
+        ? `not run after ${stoppedProvider} stopped`
+        : "no result was recorded";
+      return `- ${name}: 0/${ORDINARY_CALL_LIMIT} cases; stop reason: ${reason}`;
+    }
+
+    const finishedCases = result.fixtures.length;
+    const stopReason =
+      result.stop?.message ??
+      (finishedCases < ORDINARY_CALL_LIMIT
+        ? (result.errors.find(
+            (error) =>
+              !error.startsWith("Missing fixture:") &&
+              !error.includes("provider fallback sample used"),
+          ) ?? "Provider did not finish all selected cases")
+        : "none (all selected cases finished)");
+    return `- ${name}: ${finishedCases}/${ORDINARY_CALL_LIMIT} cases; stop reason: ${stopReason}`;
+  });
   const rows = results.map((result) => {
     const cost =
       result.estimatedCostUsd === null ? "unpriced" : `$${result.estimatedCostUsd.toFixed(6)}`;
@@ -479,7 +516,12 @@ export function formatLiveReport(results: readonly LiveProviderResult[]): string
     ...result.errors.map((error) => `- ${result.name}: ${error}`),
   ]);
   return [
+    `Status: ${complete ? "COMPLETE" : "INCOMPLETE"}`,
+    "",
     "# Live provider comparison",
+    "",
+    "## Provider completion",
+    ...providerCompletion,
     "",
     `Generated: ${new Date().toISOString()}`,
     "",
@@ -505,6 +547,7 @@ async function saveResult(
   provider: EvalProviderConfig,
   result: LiveProviderResult,
   allResults: readonly LiveProviderResult[],
+  expectedProviderNames: readonly string[],
 ): Promise<void> {
   const fixturesDirectory = resolve(root, "fixtures", "live");
   const resultsDirectory = resolve(root, "results");
@@ -519,7 +562,11 @@ async function saveResult(
       fixtureText ? `${fixtureText}\n` : "",
       "utf8",
     ),
-    writeFile(resolve(resultsDirectory, "live-latest.md"), formatLiveReport(allResults), "utf8"),
+    writeFile(
+      resolve(resultsDirectory, "live-latest.md"),
+      formatLiveReport(allResults, expectedProviderNames),
+      "utf8",
+    ),
   ]);
 }
 
@@ -529,6 +576,7 @@ export async function runLiveRecording(): Promise<LiveProviderResult[]> {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../evals");
   const memoryServer = await MongoMemoryServer.create();
   const results: LiveProviderResult[] = [];
+  const expectedProviderNames = providers.map(({ name }) => name);
 
   try {
     await mongoose.connect(memoryServer.getUri());
@@ -542,7 +590,7 @@ export async function runLiveRecording(): Promise<LiveProviderResult[]> {
         cases,
       });
       results.push(result);
-      await saveResult(root, provider, result, results);
+      await saveResult(root, provider, result, results, expectedProviderNames);
       if (result.stop) break;
     }
   } finally {
@@ -550,7 +598,7 @@ export async function runLiveRecording(): Promise<LiveProviderResult[]> {
     await memoryServer.stop();
   }
 
-  process.stdout.write(formatLiveReport(results));
+  process.stdout.write(formatLiveReport(results, expectedProviderNames));
   if (results.length !== providers.length || results.some((result) => !result.passed)) {
     process.exitCode = 1;
   }

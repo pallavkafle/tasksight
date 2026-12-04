@@ -12,6 +12,7 @@ import {
   MAX_PROVIDER_CALLS,
   ORDINARY_CALL_LIMIT,
   evaluateAgentFinalState,
+  formatLiveReport,
   runLiveProviderEvaluation,
   selectLiveCases,
 } from "../src/modules/evals/record";
@@ -86,6 +87,15 @@ class RunnerProvider extends AgentProvider {
         tokensIn: 20,
         tokensOut: 10,
       };
+    }
+    return super.generate(req);
+  }
+}
+
+class PaidUsageRunnerProvider extends RunnerProvider {
+  override async generate(req: GenerateRequest): Promise<GenerateResult> {
+    if (req.system?.includes("convert one sentence into a single task")) {
+      throw new LlmError("provider", "Gemini requested paid usage; stopping evaluation");
     }
     return super.generate(req);
   }
@@ -168,6 +178,23 @@ describe("agent final database state evaluation", () => {
 });
 
 describe("live provider evaluation orchestration", () => {
+  it("marks a paid-usage stop as incomplete and reports its reason", async () => {
+    const { cases } = await loadEvalCases();
+    const result = await runLiveProviderEvaluation({
+      name: "fake",
+      model: "fake-model",
+      provider: new PaidUsageRunnerProvider(),
+      cases,
+    });
+
+    const report = formatLiveReport([result]);
+
+    expect(report.startsWith("Status: INCOMPLETE")).toBe(true);
+    expect(report).toContain(
+      `fake: ${result.fixtures.length}/${ORDINARY_CALL_LIMIT} cases; stop reason: Provider indicated paid usage`,
+    );
+  });
+
   it("runs the selected cases and final-state agent scenario using only the fake provider", async () => {
     const { cases } = await loadEvalCases();
     const fake = new RunnerProvider();
@@ -185,5 +212,22 @@ describe("live provider evaluation orchestration", () => {
     expect(result.stop).toBeNull();
     expect(fake.calls).toBe(result.calls.length);
     expect(result.estimatedCostUsd).toBeNull();
+
+    const completeReport = formatLiveReport(
+      [result, { ...result, name: "second fake" }],
+      ["fake", "second fake"],
+    );
+    expect(completeReport.startsWith("Status: COMPLETE")).toBe(true);
+    expect(completeReport).toContain(`fake: ${ORDINARY_CALL_LIMIT}/${ORDINARY_CALL_LIMIT} cases`);
+    expect(completeReport).toContain(
+      `second fake: ${ORDINARY_CALL_LIMIT}/${ORDINARY_CALL_LIMIT} cases`,
+    );
+
+    const partialResult = { ...result, fixtures: result.fixtures.slice(0, -1) };
+    const partialReport = formatLiveReport([partialResult]);
+    expect(partialReport.startsWith("Status: INCOMPLETE")).toBe(true);
+    expect(partialReport).toContain(
+      `fake: ${ORDINARY_CALL_LIMIT - 1}/${ORDINARY_CALL_LIMIT} cases; stop reason: Provider did not finish all selected cases`,
+    );
   });
 });

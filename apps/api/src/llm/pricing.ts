@@ -3,11 +3,13 @@ interface Price {
   outPer1M: number;
 }
 
-// USD per 1 million tokens, typed by the owner from Google's official price page.
-// These are estimates at paid-tier prices (the free tier costs nothing).
-// A model with no entry gives no estimate (null), never a fake 0.
-// Last checked: not filled in yet.
-export const PRICES: Record<string, Price> = {};
+// Paid-tier prices per 1M tokens. The app currently runs on the free tier.
+// Copied from the Google AI pricing page, December 2026. A model without an entry has no estimate (null), never 0.
+export const PRICES: Record<string, Price> = {
+  "gemini-3.1-flash-lite": { inPer1M: 0.25, outPer1M: 1.5 },
+  "gemini-3.5-flash-lite": { inPer1M: 0.3, outPer1M: 2.5 },
+  "gemini-embedding-001": { inPer1M: 0.15, outPer1M: 0 },
+};
 
 export function estimateCost(model: string, tokensIn: number, tokensOut: number): number | null {
   const price = Object.hasOwn(PRICES, model) ? PRICES[model] : undefined;
