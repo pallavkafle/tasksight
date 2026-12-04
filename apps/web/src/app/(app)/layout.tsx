@@ -7,16 +7,23 @@ import { useAuth } from "@/lib/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandBar } from "@/components/command-bar";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
-import { LogOut, Home, KanbanSquare, Users, Sparkles, TrendingUp } from "lucide-react";
+import { LogOut, Home, KanbanSquare, Users, MessageSquare, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const NAV_ITEMS = [
   { name: "Dashboard", href: "/", icon: Home },
   { name: "Board", href: "/board", icon: KanbanSquare },
-  { name: "Insight", href: "/chat", icon: Sparkles },
+  { name: "Insight", href: "/chat", icon: MessageSquare },
   { name: "Usage", href: "/usage", icon: TrendingUp },
   { name: "Members", href: "/members", icon: Users },
 ];
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0]?.charAt(0) ?? "";
+  const last = parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? "") : "";
+  return (first + last).toUpperCase() || "?";
+}
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading, logout } = useAuth();
@@ -41,87 +48,89 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 flex-col border-r bg-card md:flex">
-        <div className="flex h-14 items-center border-b px-4">
-          <span className="font-semibold text-lg text-primary">TaskSight</span>
+      {/* Desktop sidebar */}
+      <aside className="hidden w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
+        <div className="flex h-16 items-center px-5">
+          <span className="text-lg font-semibold tracking-tight">TaskSight</span>
         </div>
 
-        <div className="border-b p-3">
+        <div className="px-3 pb-4">
           <WorkspaceSwitcher />
         </div>
 
-        <div className="flex-1 overflow-y-auto py-4">
-          <nav className="space-y-1 px-2">
-            {NAV_ITEMS.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={`flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <item.icon className="h-4 w-4" />
-                    {item.name}
-                  </div>
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="border-t p-4">
-          <div className="flex items-center justify-between">
-            <div className="text-sm">
-              <p className="font-medium">{user.name}</p>
-              <p className="text-xs text-muted-foreground truncate w-32">{user.email}</p>
-            </div>
-            <Button variant="ghost" size="icon" onClick={logout}>
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col h-full overflow-hidden">
-        <header className="flex h-14 items-center justify-between border-b px-4 md:hidden bg-card">
-          <span className="font-semibold text-lg text-primary">TaskSight</span>
-          <WorkspaceSwitcher className="mx-2 min-w-0 flex-1" />
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <Button variant="ghost" size="icon" onClick={logout}>
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </div>
-        </header>
-
-        <header className="hidden h-14 items-center justify-end border-b px-6 md:flex bg-card">
-          <ThemeToggle />
-        </header>
-
-        <div
-          className={`flex-1 overflow-y-auto ${
-            pathname === "/chat" ? "p-4 md:p-8" : "p-4 pb-28 md:p-8 md:pb-28"
-          }`}
-        >
-          {children}
-          {pathname !== "/chat" && <CommandBar />}
-        </div>
-
-        <nav className="flex h-16 items-center justify-around border-t bg-card md:hidden pb-safe">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3">
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
                 key={item.name}
                 href={item.href}
-                className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${
+                aria-current={isActive ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-white/15 text-sidebar-foreground"
+                    : "text-sidebar-foreground/75 hover:bg-white/10 hover:text-sidebar-foreground"
+                }`}
+              >
+                <item.icon className="size-4" />
+                {item.name}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-white/10 p-3">
+          <div className="flex items-center gap-3 px-1">
+            <span
+              aria-hidden="true"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-semibold"
+            >
+              {initials(user.name)}
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-sm font-medium">{user.name}</p>
+              <p className="truncate text-xs text-sidebar-foreground/75">{user.email}</p>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-1">
+            <ThemeToggle className="text-sidebar-foreground/80 hover:bg-white/10 hover:text-sidebar-foreground" />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              className="flex-1 justify-start text-sidebar-foreground/80 hover:bg-white/10 hover:text-sidebar-foreground"
+            >
+              <LogOut /> Sign out
+            </Button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main column */}
+      <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-4 md:hidden">
+          <span className="text-lg font-semibold text-primary">TaskSight</span>
+          <WorkspaceSwitcher className="mx-2 min-w-0 flex-1" />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button variant="ghost" size="icon" onClick={logout} aria-label="Sign out">
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-4 py-6 md:px-10 md:py-8">{children}</div>
+
+        {pathname !== "/chat" && <CommandBar />}
+
+        <nav className="flex h-16 shrink-0 items-center justify-around border-t bg-card pb-safe md:hidden">
+          {NAV_ITEMS.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                className={`flex h-full w-full flex-col items-center justify-center space-y-1 ${
                   isActive ? "text-primary" : "text-muted-foreground"
                 }`}
               >

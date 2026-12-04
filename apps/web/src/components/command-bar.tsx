@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Sparkles, ArrowRight, Check, X, Loader2 } from "lucide-react";
+import { Sparkles, ArrowRight, Check, X, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -109,102 +109,107 @@ export function CommandBar() {
         readOnly={false}
       />
 
-      <div className="fixed bottom-20 left-1/2 z-50 w-full max-w-2xl -translate-x-1/2 px-4 flex flex-col gap-2 md:bottom-6">
-        {saveError && (
-          <p role="alert" className="text-sm text-destructive">
-            {saveError}
-          </p>
-        )}
-        {confirmChip && (
-          <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-background/90 p-3 shadow-lg backdrop-blur-md animate-in slide-in-from-bottom-2 fade-in">
-            <div className="flex items-center gap-3">
-              <Sparkles className="h-5 w-5 text-primary" />
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium">{confirmChip.task.title}</p>
-                  {confirmChip.fromSample && (
+      <div className="shrink-0 border-t bg-background px-4 py-3 md:px-10">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2">
+          {saveError && (
+            <p role="alert" className="text-sm text-destructive">
+              {saveError}
+            </p>
+          )}
+          {confirmChip && (
+            <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-background/90 p-3 shadow-lg backdrop-blur-md animate-in slide-in-from-bottom-2 fade-in">
+              <div className="flex items-center gap-3">
+                <Sparkles className="h-5 w-5 text-primary" />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium">{confirmChip.task.title}</p>
+                    {confirmChip.fromSample && (
+                      <Badge
+                        variant="secondary"
+                        className="text-[9px] px-1 h-4 uppercase text-muted-foreground"
+                      >
+                        Sample
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex gap-2 mt-1 flex-wrap">
                     <Badge
-                      variant="secondary"
-                      className="text-[9px] px-1 h-4 uppercase text-muted-foreground"
-                    >
-                      Sample
-                    </Badge>
-                  )}
-                </div>
-                <div className="flex gap-2 mt-1 flex-wrap">
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] uppercase text-amber-500 border-amber-500/30"
-                  >
-                    {confirmChip.task.priority}
-                  </Badge>
-                  {confirmChip.task.dueDate && (
-                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                      {confirmChip.task.dueDate.split("T")[0]}
-                    </Badge>
-                  )}
-                  {confirmChip.task.labels.map((l) => (
-                    <Badge
-                      key={l}
                       variant="outline"
-                      className="text-[10px] border-primary/30 text-primary"
+                      className="text-[10px] uppercase text-amber-500 border-amber-500/30"
                     >
-                      {l}
+                      {confirmChip.task.priority}
                     </Badge>
-                  ))}
+                    {confirmChip.task.dueDate && (
+                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                        {confirmChip.task.dueDate.split("T")[0]}
+                      </Badge>
+                    )}
+                    {confirmChip.task.labels.map((l) => (
+                      <Badge
+                        key={l}
+                        variant="outline"
+                        className="text-[10px] border-primary/30 text-primary"
+                      >
+                        {l}
+                      </Badge>
+                    ))}
+                  </div>
                 </div>
               </div>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setConfirmChip(null);
+                    setSaveError(null);
+                  }}
+                  disabled={isSaving}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+                <Button size="sm" onClick={handleSave} disabled={isSaving}>
+                  {isSaving ? (
+                    <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Check className="mr-1 h-4 w-4" />
+                  )}
+                  Save
+                </Button>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setConfirmChip(null);
-                  setSaveError(null);
-                }}
-                disabled={isSaving}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-              <Button size="sm" onClick={handleSave} disabled={isSaving}>
-                {isSaving ? (
-                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                ) : (
-                  <Check className="mr-1 h-4 w-4" />
-                )}
-                Save
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <form
-          onSubmit={handleSubmit}
-          className="relative flex items-center gap-2 rounded-2xl border border-primary/30 bg-background/80 p-2 shadow-[0_0_20px_rgba(16,185,129,0.15)] backdrop-blur-xl transition-all hover:border-primary/50"
-        >
-          {isParsing ? (
-            <Loader2 className="ml-2 h-5 w-5 text-primary animate-spin" />
-          ) : (
-            <Sparkles className="ml-2 h-5 w-5 text-primary" />
           )}
-          <Input
-            ref={inputRef}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder="Describe a task, e.g. submit report Friday, high priority (Ctrl+K)"
-            className="border-0 bg-transparent shadow-none focus-visible:ring-0 text-base"
-            disabled={isParsing}
-          />
-          <Button
-            type="submit"
-            size="icon"
-            className="h-8 w-8 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
-            disabled={!value.trim() || isParsing}
+
+          <form
+            onSubmit={handleSubmit}
+            className="flex items-center gap-2 rounded-xl border border-input bg-card p-1.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
           >
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        </form>
+            {isParsing ? (
+              <Loader2 className="ml-2 h-4 w-4 animate-spin text-muted-foreground" />
+            ) : (
+              <Plus className="ml-2 h-4 w-4 text-muted-foreground" />
+            )}
+            <Input
+              ref={inputRef}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder="Add a task, e.g. submit report Friday, high priority"
+              className="border-0 bg-transparent shadow-none focus-visible:ring-0 text-base"
+              disabled={isParsing}
+            />
+            <kbd className="hidden rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground md:inline-block">
+              Ctrl K
+            </kbd>
+            <Button
+              type="submit"
+              size="icon"
+              aria-label="Create task"
+              disabled={!value.trim() || isParsing}
+            >
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </form>
+        </div>
       </div>
     </>
   );
