@@ -481,3 +481,5 @@ describe("task embedding side effects", () => {
     ).toBe(0);
   });
 });
+
+const typecheckProof: number = "x";
