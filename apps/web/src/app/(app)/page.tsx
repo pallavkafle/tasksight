@@ -54,42 +54,38 @@ function TaskListCard({
   tasks,
   empty,
   onOpen,
-  action,
 }: {
   title: string;
   tasks: Task[];
   empty: string;
   onOpen: (task: Task) => void;
-  action?: React.ReactNode;
 }) {
   const shown = tasks.slice(0, LIST_LIMIT);
   const extra = tasks.length - shown.length;
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
         <CardTitle>
           {title}{" "}
           <span className="font-normal text-muted-foreground tabular-nums">{tasks.length}</span>
         </CardTitle>
-        {action && <CardAction>{action}</CardAction>}
+        {extra > 0 && (
+          <CardAction>
+            <Link href="/board" className="text-xs text-primary underline-offset-4 hover:underline">
+              +{extra} more
+            </Link>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent>
         {shown.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>
+          <p className="py-4 text-center text-xs text-muted-foreground">{empty}</p>
         ) : (
-          <ul className="-my-2 divide-y">
+          <ul className="-my-1 divide-y">
             {shown.map((task) => (
               <TaskRow key={task.id} task={task} onOpen={onOpen} />
             ))}
           </ul>
-        )}
-        {extra > 0 && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            +{extra} more.{" "}
-            <Link href="/board" className="text-primary underline-offset-4 hover:underline">
-              Open board
-            </Link>
-          </p>
         )}
       </CardContent>
     </Card>
@@ -172,7 +168,7 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
       {failed && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
         >
           <span>
             Could not load the dashboard. {failed instanceof ApiError ? failed.message : ""}
@@ -191,11 +187,11 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
       )}
 
       {loading && (
-        <div role="status" className="space-y-4">
+        <div role="status" className="space-y-3">
           <p className="sr-only">Loading dashboard</p>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-28 rounded-xl bg-muted motion-safe:animate-pulse" />
+              <div key={i} className="h-[62px] rounded-xl bg-muted motion-safe:animate-pulse" />
             ))}
           </div>
           <div className="h-56 rounded-xl bg-muted motion-safe:animate-pulse" />
@@ -206,7 +202,7 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
         <>
           <DashboardStats stats={stats.data} overdue={overdue.length} dueThisWeek={dueThisWeek} />
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-3">
             <TaskListCard
               title="Overdue"
               tasks={overdue}
@@ -216,24 +212,11 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
             <TaskListCard
               title="In progress"
               tasks={inProgress}
-              empty={
-                stats.data.total === 0
-                  ? "No tasks yet. Add your first one."
-                  : "Nothing in progress."
-              }
+              empty={stats.data.total === 0 ? "No tasks yet." : "Nothing in progress."}
               onOpen={openTask}
-              action={
-                <Link
-                  href="/board"
-                  className="text-sm text-primary underline-offset-4 hover:underline"
-                >
-                  Open board
-                </Link>
-              }
             />
+            <DashboardChart data={chartData} />
           </div>
-
-          <DashboardChart data={chartData} />
         </>
       )}
 

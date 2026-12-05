@@ -1,16 +1,7 @@
 "use client";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 export interface ChartPoint {
   date: string;
@@ -22,35 +13,32 @@ export function DashboardChart({ data }: { data: ChartPoint[] }) {
   const summary = data.map((d) => `${d.date}: ${d.completed}`).join(", ");
 
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
-        <CardTitle>Weekly progress</CardTitle>
-        <CardDescription>Tasks completed per day, last 7 days</CardDescription>
+        <CardTitle>
+          Completed <span className="font-normal text-muted-foreground">last 7 days</span>
+        </CardTitle>
       </CardHeader>
-      <CardContent>
-        <div role="img" aria-label={`Tasks completed per day. ${summary}`} className="h-[180px]">
+      <CardContent className="flex-1">
+        <div
+          role="img"
+          aria-label={`Tasks completed per day. ${summary}`}
+          className="h-[150px] w-full"
+        >
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 8, right: 0, left: -24, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--border)" />
+            <BarChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
               <XAxis
                 dataKey="date"
                 stroke="var(--muted-foreground)"
-                fontSize={12}
+                fontSize={11}
                 tickLine={false}
                 axisLine={false}
               />
-              <YAxis
-                stroke="var(--muted-foreground)"
-                fontSize={12}
-                tickLine={false}
-                axisLine={false}
-                allowDecimals={false}
-                domain={[0, (max: number) => Math.max(max, 3)]}
-              />
+              <YAxis hide domain={[0, (max: number) => Math.max(max, 3)]} />
               <Tooltip
-                cursor={{ fill: "var(--muted)", opacity: 0.5 }}
+                cursor={{ fill: "var(--muted)", opacity: 0.6 }}
                 contentStyle={{
-                  backgroundColor: "var(--card)",
+                  backgroundColor: "var(--popover)",
                   borderColor: "var(--border)",
                   borderRadius: 8,
                   fontSize: 12,
@@ -61,7 +49,7 @@ export function DashboardChart({ data }: { data: ChartPoint[] }) {
                 dataKey="completed"
                 name="Completed"
                 radius={[4, 4, 0, 0]}
-                maxBarSize={32}
+                maxBarSize={28}
                 isAnimationActive={false}
               >
                 {data.map((point, i) => (
@@ -76,9 +64,7 @@ export function DashboardChart({ data }: { data: ChartPoint[] }) {
           </ResponsiveContainer>
         </div>
         {total === 0 && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            Nothing completed in the last 7 days.
-          </p>
+          <p className="mt-2 text-xs text-muted-foreground">Nothing completed this week.</p>
         )}
       </CardContent>
     </Card>

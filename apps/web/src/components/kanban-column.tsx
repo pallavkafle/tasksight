@@ -30,9 +30,9 @@ export function KanbanColumn({
   return (
     <section
       aria-label={title}
-      className="flex min-h-0 min-w-[260px] flex-1 flex-col rounded-xl bg-muted/60"
+      className="flex min-h-0 min-w-[260px] flex-1 flex-col rounded-xl bg-foreground/[0.05]"
     >
-      <div className="flex items-center justify-between px-4 pt-4 pb-3">
+      <div className="flex items-center justify-between px-3 pt-3 pb-2">
         <h2 className="text-sm font-semibold">{title}</h2>
         <span className="rounded-full bg-background px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
           {tasks.length}
@@ -41,7 +41,7 @@ export function KanbanColumn({
 
       <div
         ref={setNodeRef}
-        className={`flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-3 transition-colors ${
+        className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2.5 pb-2.5 transition-colors ${
           isOver ? "rounded-b-xl bg-primary/5" : ""
         }`}
       >
