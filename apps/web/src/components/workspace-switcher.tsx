@@ -4,7 +4,14 @@ import { cn } from "cn";
 import { useAuth } from "@/lib/auth-context";
 import { selectClass } from "@/components/ui/select-class";
 
-export function WorkspaceSwitcher({ className }: { className?: string }) {
+/** `tone="sidebar"` is for the teal sidebar; default is for light surfaces. */
+export function WorkspaceSwitcher({
+  className,
+  tone = "default",
+}: {
+  className?: string;
+  tone?: "default" | "sidebar";
+}) {
   const { workspaces, workspaceId, selectWorkspace } = useAuth();
 
   if (workspaces.length === 0) return null;
@@ -18,7 +25,12 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
         id="workspace-switcher"
         value={workspaceId ?? ""}
         onChange={(e) => selectWorkspace(e.target.value)}
-        className={cn(selectClass, "h-10 w-full min-w-0 border-transparent font-medium")}
+        className={cn(
+          selectClass,
+          "w-full min-w-0 font-medium",
+          tone === "sidebar" &&
+            "select-field-light border-white/15 bg-white/10 text-sidebar-foreground focus-visible:border-white/40 focus-visible:ring-white/20 [&>option]:bg-white [&>option]:text-[#0e1b1f]",
+        )}
       >
         {workspaces.map((w) => (
           <option key={w.id} value={w.id}>

@@ -8,13 +8,11 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen: (task: Task) => 
       <button
         type="button"
         onClick={() => onOpen(task)}
-        className="flex w-full items-center justify-between gap-3 rounded-md py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex w-full items-center gap-2.5 rounded-md py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <span className="min-w-0 truncate text-sm font-medium">{task.title}</span>
-        <span className="flex shrink-0 items-center gap-3">
-          <PriorityBadge priority={task.priority} />
-          {task.dueDate && <DueDate dueDate={task.dueDate} done={task.status === "done"} />}
-        </span>
+        <PriorityBadge priority={task.priority} dotOnly />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{task.title}</span>
+        {task.dueDate && <DueDate dueDate={task.dueDate} done={task.status === "done"} compact />}
       </button>
     </li>
   );

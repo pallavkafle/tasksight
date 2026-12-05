@@ -109,7 +109,7 @@ export function CommandBar() {
         readOnly={false}
       />
 
-      <div className="shrink-0 border-t bg-background px-4 py-3 md:px-10">
+      <div className="shrink-0 border-t bg-background px-5 py-2 md:px-6">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2">
           {saveError && (
             <p role="alert" className="text-sm text-destructive">
@@ -182,7 +182,7 @@ export function CommandBar() {
 
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 rounded-xl border border-input bg-card p-1.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
+            className="flex items-center gap-2 rounded-xl border border-input bg-popover p-1 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
           >
             {isParsing ? (
               <Loader2 className="ml-2 h-4 w-4 animate-spin text-muted-foreground" />
@@ -197,9 +197,11 @@ export function CommandBar() {
               className="border-0 bg-transparent shadow-none focus-visible:ring-0 text-base"
               disabled={isParsing}
             />
-            <kbd className="hidden rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground md:inline-block">
+            <span
+              className={`hidden pr-1 text-xs whitespace-nowrap text-muted-foreground ${value ? "" : "md:inline"}`}
+            >
               Ctrl K
-            </kbd>
+            </span>
             <Button
               type="submit"
               size="icon"

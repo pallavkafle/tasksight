@@ -5,6 +5,7 @@ if (process.env.VERCEL && !process.env.API_ORIGIN) {
 }
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   transpilePackages: ["@tasksight/shared"],
   cacheComponents: true,
   partialPrefetching: true,
