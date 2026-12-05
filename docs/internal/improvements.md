@@ -1,6 +1,6 @@
 # Future improvements stash: TaskSight
 
-Last updated 2026-11-30. Nothing here is built unless the owner asks. Bugs are in `docs/issues.md`.
+Last updated 2026-11-30. These are ideas, not commitments. Known bugs and gaps are in `issues.md`.
 
 ## Not built
 
@@ -22,7 +22,7 @@ Last updated 2026-11-30. Nothing here is built unless the owner asks. Bugs are i
 | S-16 | Label autocomplete and saved filters |
 | S-17 | Hybrid keyword and vector retrieval (v1.1 in the PRD) |
 | S-18 | A re-index command for model or dimension changes |
-| S-19 | A "why this answer" panel with retrieved chunks and scores for Ask Sathi |
+| S-19 | A "why this answer" panel with retrieved chunks and scores for Insight |
 | S-20 | `GET /workspaces/:id/members/me` (role only) instead of loading all members |
 | S-21 | Per-column limit or a "done" archive view for boards above 300 tasks |
 | S-22 | Migration that sets `completedAt` for tasks done before A2 |
