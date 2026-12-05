@@ -1,75 +1,59 @@
-# PRD: TaskSight
+# TaskSight Product Brief
 
-**Tagline:** TaskSight — clarity into what matters.
-**Owner:** Pallav Kafle, Computer Engineering, Himalaya College of Engineering (TU), Nepal
+## Overview
 
-## 1. Overview
-TaskSight is an AI-powered task management web app. You type a sentence and get a task, ask questions about your workspace and get cited answers, and approve AI-proposed changes before anything is written.
+TaskSight is a web app for managing tasks in workspaces. It combines a dashboard and Kanban board with natural-language task entry and Insight, which searches workspace task records and links answers to cited tasks. An agent can propose task changes, but a member or owner must approve them before they are applied. The API records usage metrics without storing prompts or answers.
 
-It replaces my deployed MERN expense tracker (`Expense-Tracker`), which was a tutorial-level project and stays live as the "before".
+## Goals
 
+- Organize work in task lists grouped by status.
+- Let people manage tasks and workspace membership with clear roles.
+- Make task entry and task lookup faster without applying changes silently.
+- Show AI usage and estimated costs.
 
-## 2. Users
-- **Demo user:** a recruiter or hiring manager who opens a link and judges within 2 minutes.
-- **Product user:** an individual or small team managing tasks in workspaces.
+## Users
 
-## 3. v1 scope
+TaskSight is for individuals and small teams who manage tasks together in workspaces. Workspace roles are owner, member, and viewer.
 
-| # | Feature | Behavior |
-|---|---|---|
-| 1 | Natural-language quick-add | A command bar turns "submit report Friday, high priority" into a validated task shown as a confirm chip. One retry on invalid model output. On rate limit or parse failure it opens a pre-filled manual form instead of blocking |
-| 2 | Insight (RAG) | Answers questions from the user's workspace and cites task IDs. Every cited ID is validated. Workspace and role filters apply inside the vector search |
-| 3 | Evals and cost dashboard | Two-tier evals (replay on every PR, live runs on demand). Every AI call logs feature, model, tokens, latency, cost and success. The dashboard shows p95 latency and cost per query |
-| 4 | Kanban, workspaces, RBAC | Workspaces with 3 roles (owner, member, viewer). Kanban with touch-safe drag and drop, filters, cursor pagination. The last owner cannot demote themselves or leave |
-| 5 | AI subtask breakdown | A task becomes a validated list of embedded checklist items (max 30) |
-| 6 | Agent with approval | The model proposes actions using 2 tools (generate subtasks, reschedule overdue). The UI shows a diff. Nothing is written until I approve |
+## V1 scope
 
-## 4. Non-goals
-- **v1.1:** offline read and service-worker caching, multi-tab sync (BroadcastChannel), hybrid keyword + vector retrieval, admin role, standalone subtask documents, calendar view, nested projects and an inbox in the navigation.
-- **v1.5:** focus sessions, AI "Today plan", habit streaks, weekly AI review, Web Push reminders, voice quick-add.
-- **v2:** Expo/React Native client on the same API, real-time collaboration, a small Python service.
-- **Out of scope:** Slack and Notion integrations, document storage, billing, fine-tuning, LLM-as-judge evals.
+| Area | Built behavior |
+| --- | --- |
+| Dashboard | Shows task totals, overdue tasks, tasks due this week, in-progress tasks, completed tasks this week, and a seven-day completion chart. |
+| Workspaces and members | Create workspaces, invite existing users, assign roles, remove members, and leave a workspace. The last owner cannot leave or be demoted. |
+| Kanban board | Organizes tasks by status. Supports priority, assignee, and label filters, touch drag, and up to 300 displayed tasks. |
+| Natural-language quick add | Parses a task description and shows the proposed task for confirmation. A manual task form is available when parsing cannot be used. |
+| Insight | Searches task titles, descriptions, subtasks, and labels within the workspace. Answers can link to verified task citations. |
+| Subtask suggestions | Suggests task subtasks for review; selected suggestions are added only after confirmation. |
+| Agent | Proposes subtask additions or due-date changes. A member or owner reviews and approves the proposal; task versions are checked before changes are applied. |
+| Usage | Displays AI calls, tokens, estimated cost, quota, and p95 latency. |
+| Offline evals | Replays recorded cases and checks outputs against recorded fixtures. |
 
-## 5. Platform
-Web app, installable as a PWA (manifest only in v1, no offline caching). One codebase, reachable from a link.
+## Non-goals and possible next steps
 
-## 6. Non-functional requirements
-- **Quota resilience:** free-tier LLM limits are tight and can change. A visitor's click must never fail: caching, per-user limits, a seeded demo workspace and cached sample answers.
-- **Privacy:** free-tier model requests may be used by the provider to improve its products. Use synthetic demo data only, and say so in the README.
-- **Accessibility:** WCAG AA contrast (4.5:1), mobile-first, large touch targets.
-- **Cold start:** the API sleeps after 15 minutes idle and takes about a minute to wake. The UI shows a wake screen instead of an error.
+- Search comments in Insight.
+- Combine keyword search with vector search.
+- Add a browser-level UI test suite.
+- Add a board archive or another way to browse beyond the current 300-task limit.
+- Return structured citation data instead of citations embedded in answer text.
 
-## 7. Milestones
+## Platform
 
-| Week | Outcome | Done when |
-|---|---|---|
-| 1 | Auth, tests, CI, same-origin proxy, skeleton deploy | Live login on Vercel and Render |
-| 2 | Workspaces, 3-role RBAC, task CRUD, Kanban, embedded subtasks, nav shell, theme | A teammate can use it without help |
-| 3 | LLM layer, command bar, quick-add, usage logging, streaming spike | The quick-add example creates the correct task |
-| 4 | Embeddings, vector search, Insight with citations, subtasks, replay evals | Evals replay in CI and retrieval respects workspace filters |
-| 5 | Approval agent, live eval recordings, README, ADR, demo video | I can walk an interviewer through the whole app |
+TaskSight has a Next.js web app, a separate Express API, and MongoDB Atlas storage with Vector Search for Insight. The deployment configuration targets Vercel for the web app and Render for the API.
 
-**Status on 2026-11-27:** Week 1 is done except the skeleton deploy (task 1.13). Week 2 is done (workspaces, RBAC, tasks, Kanban, subtasks, shell, theme, dashboard, members page). Weeks 3 to 5 have not started. Before the deploy there is a short hardening step (tasks H1 to H3 in `docs/task.md`).
+## Non-functional requirements
 
-**Scope freeze:** at the end of Week 3, if the schedule is behind, the agent and the live eval tier become stretch items. A working core (auth, Kanban, quick-add, RAG with citations) ships first.
+- **Quota resilience:** Quick add, subtasks, and Insight can use saved sample responses when the model provider is unavailable. Agent proposals require a provider key.
+- **Privacy:** Use synthetic data only. The free-tier model provider may use requests to improve its products. Prompts and answers are not stored in AI usage records.
+- **Accessibility:** Keep controls usable with a keyboard and touch, retain visible focus indicators, and check text contrast when changing the color palette. This brief does not claim a formal accessibility audit.
+- **Cold start:** The free API host can sleep when idle, and the first request can take up to a minute. The web app checks API health and displays a wake screen while waiting.
 
-## 8. Portfolio deliverables
-- README with a one-line description, live demo link, screenshots or GIF, architecture diagram, eval results table, p95 latency and cost-per-query numbers, tech decisions, "what I'd do next", and a link to the old expense tracker.
-- An ADR section: why 768-dimension embeddings, why same-origin API rewrites, why workspace filtering in MongoDB instead of row-level security.
-- A 2-minute video: command bar, a task created, Insight with citations, the eval table.
-
-## 9. Risks
-
-The live list of issues is `docs/issues.md`. Ideas that are not built are in `docs/improvements.md`.
+## Technical risks and mitigations
 
 | Risk | Mitigation |
-|---|---|
-| Name collision | Check domains, registries and package names before launch; keep the rename cost low by avoiding hard-coded names outside package scope and docs |
-| Scope against the 8th-semester workload and TrailMind | Trimmed v1, scope-freeze checkpoint at Week 3, TrailMind at maintenance level |
-| Free LLM quota exhausted or cut | Cache, per-user limits, seeded demo, cached fallback, limits and model IDs read from env |
-| Model IDs retire | IDs from env, provider-agnostic LLM layer |
-| Render cold start | Wake screen and health preflight, no constant pinger |
-| Render 512 MB RAM, 0.1 CPU | Argon2 at low memory cost, concurrency cap |
-| Atlas M0 storage and index caps | 768-dimension vectors, one chunk collection |
-| Python-heavy job postings | README stresses language-agnostic evals and telemetry |
-| Secret leakage | `.env` ignored, old leaked Atlas credentials removed |
+| --- | --- |
+| Provider quotas or availability can change. | Use saved sample responses for quick add, subtasks, and Insight when the provider is unavailable. |
+| Insight depends on a correctly configured Atlas Vector Search index. | Document the required index name, dimensions, and filter fields; Insight requests can fail if the index is missing. |
+| The free API host can take time to wake. | Check API health and show a waiting screen with a retry option. |
+| A task may change after an agent proposal is created. | Check task versions before applying approved changes and report stale actions. |
+| A workspace can contain more tasks than the board displays. | Show a truncation notice and let people narrow the board with filters. |
