@@ -1,71 +1,86 @@
 # Design: TaskSight
 
-Implemented in `apps/web`. Updated 2026-11-27 to match what is built.
+This document describes the web interface as it is currently implemented.
 
-## 1. Principles
+## Visual principles
 
-- The command bar is the main input (planned, Phase 3). It will create tasks and answer questions.
-- Dark emerald-black glass is the default theme, with a light theme.
-- Mobile-first, large touch targets, bottom nav on mobile.
-- WCAG AA contrast (4.5:1) for all text, including muted labels.
-- AI output is never applied silently: quick-add shows a confirm chip, agent actions show a diff, answers show citations.
-- Restraint: one sans font, tabular numbers for counts, one emerald-to-teal accent used sparingly for glow and active states.
+- Light is the default theme; a dark theme is available from the theme toggle.
+- Use teal for primary actions and navigation, coral for attention states, and clear text/surface contrast.
+- Keep shared page spacing consistent with `PageShell`.
+- Show validation and request errors near the affected content. Do not apply AI-proposed changes without confirmation.
 
-## 2. Theme tokens
+## Theme tokens
 
-CSS variables in `apps/web/src/app/globals.css`. Dark is the default (`:root` and `.dark`); `.light` overrides it. Both themes define the same names.
+The CSS variables are defined in `apps/web/src/app/globals.css`.
 
-| Token | Dark | Light | Use |
+| Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` / `--background` | #07100d | #f6f7f6 | Page background |
-| `--card`, `--popover` | #0f1a16 | #ffffff | Cards, dialogs |
-| `--text` / `--foreground` | #e8f0ec | #0b1a15 | Body text |
-| `--muted-text` / `--muted-foreground` | #94a3a0 | #5a6b66 | Secondary TEXT only |
-| `--muted` | white at 6% | #f0f2f1 | Subtle SURFACES (chips, track, column) |
-| `--brand` / `--primary` | #10b981 | #059669 | Accent, buttons |
-| `--brand-2` | #14b8a6 | #0d9488 | Secondary accent |
-| `--danger` / `--destructive` | #ef4444 | #dc2626 | Errors |
-| `--border`, `--input`, `--ring`, `--radius` | see file | see file | Borders, inputs, focus, 0.75rem |
+| `--bg` / `--background` | `#e8ecef` | `#0a1619` | Page background |
+| `--surface` | `#cbd5e1` | `rgba(255, 255, 255, 0.04)` | Surface color |
+| `--card` | `#cbd5e1` | `#10262b` | Cards |
+| `--popover` | `#f1f4f7` | `#10262b` | Popovers and dialogs |
+| `--border` | `#b3c0cf` | `rgba(255, 255, 255, 0.12)` | Borders |
+| `--text` / `--foreground` | `#0e1b1f` | `#e6eef0` | Main text |
+| `--muted-text` / `--muted-foreground` | `#3f4e57` | `#9aaeb3` | Secondary text |
+| `--brand` / `--primary` | `#0f5560` | `#4db6c4` | Primary actions and charts |
+| `--brand-2` | `#1b7c8a` | `#7fd0da` | Secondary brand color |
+| `--danger` / `--destructive` | `#b42318` | `#f0614f` | Errors and destructive actions |
+| `--coral` | `#ff6a4d` | `#ff7d63` | Attention accents |
+| `--sidebar` | `#0f5560` | `#0b3a41` | Sidebar background |
+| `--muted` | `#bac6d3` | `rgba(255, 255, 255, 0.07)` | Subtle surfaces |
+| `--radius` | `0.75rem` | `0.75rem` | Base corner radius |
 
-Rule: never use a text colour as a background. `--muted` used to hold the text colour and made `bg-muted` fail contrast (W-12). The `--chart-*` and `--sidebar-*` tokens were removed (D-22). Radii 12 to 16px, 1px low-opacity borders, soft shadows. Glass only on floating surfaces.
+Coral is an attention accent, not text color on light surfaces. `--muted` is a surface; use `--muted-foreground` for secondary text.
 
-## 3. Layout
+## Layout and navigation
 
-| Area | What is built |
-|---|---|
-| Desktop sidebar | Brand, workspace switcher, nav (Dashboard, Board, Members), user and logout |
-| Mobile | Header with switcher, theme toggle and logout; bottom nav with the same three items |
-| Header | Theme toggle (desktop) |
-| Not built | Insight (`/chat`) is hidden until built. Projects, Inbox, Calendar and Insights were cut (no Project model) |
+- **Desktop:** A teal sidebar contains the TaskSight mark, workspace switcher, Dashboard, Board, and Insight (RAG) links. Members and Usage are grouped under Manage. The signed-in user, theme toggle, and sign-out action sit at the bottom.
+- **Main area:** Page content scrolls within a shared column. `PageShell` provides the page title, optional description and actions, and a consistent maximum width.
+- **Command bar:** Docked below page content for owners and members, except on Insight. `Ctrl K` focuses its input. Parsed tasks appear for confirmation before saving; the manual task form is available when parsing cannot be used.
+- **Mobile:** A compact header contains the app name, workspace switcher, theme toggle, and sign-out action. A bottom navigation bar links to Dashboard, Board, Insight (RAG), Members, and Usage.
 
-## 3b. Screens (built)
+## Screens
 
-1. **Dashboard** (`/`): greeting, four stat cards (Total, In progress, Done, Done this week with a sparkline), weekly progress chart, in-progress cards, add-task tile. Loading, empty and error states.
-2. **Board** (`/board`): Kanban columns by status, drag and drop, filters (priority, assignee, label), cards with priority, due date, label chips, subtask bar and assignee initials, "New Task" for owners and members.
-3. **Members** (`/members`): create a workspace, invite with a role, change role, remove, leave, last-owner guard.
-4. **Login and Register**: react-hook-form with the shared Zod schemas.
-5. **Insight**: not built (Phase 3).
+### Dashboard
 
-## 4. Components
+The dashboard greets the signed-in user and shows a daily quote. Five stat cards show total tasks, overdue tasks, tasks due this week, in-progress tasks, and tasks completed this week. Overdue and In progress lists show up to four task rows each, followed by a seven-day completion area chart. People with write access can create a task from the page action.
 
-shadcn base-nova on `@base-ui/react`, installed: Button, Card, Input, Label, Textarea, Dialog, Badge. Custom: WorkspaceSwitcher, TaskDialog (create, edit, delete, read-only), SubtaskEditor, TaskCard, KanbanColumn, BoardFilters, DashboardStats, DashboardChart (recharts), Sparkline (SVG), WakeScreen, NoWorkspace, ThemeToggle. Planned: CommandBar, ConfirmChip, DiffView, CitationChip, and shadcn Command and Toast.
+### Board
 
-## 5. States and behavior
+The board has To do, In progress, and Done columns. Filters cover priority, assignee, and label. Task cards show the title, up to three labels, subtask progress, priority, due date, and assignee when available. Tasks can be opened for details; owners and members can move them with mouse or touch drag, while viewers have read-only access. When the displayed task limit is reached, the page asks people to narrow the list with filters.
 
-- **Loading:** pulsing blocks (only with `motion-safe`) and short text. `WakeScreen` appears after the first failed health check; after 90 seconds it becomes a "did not respond" screen with a Try again button.
-- **Errors:** inline messages. A server `VALIDATION_ERROR` shows next to the field. Network errors do not log the user out.
-- **Roles:** until the member list loads the UI is read-only. Viewers cannot drag cards and see "Task details" (fields locked, only Close). Owner-only actions are hidden for other roles.
-- **Destructive actions:** two steps (Delete then Confirm delete; Remove then Confirm remove; Leave then Confirm leave).
-- **Kanban input:** mouse needs a 5 px move; touch needs a 250 ms hold (`TouchSensor`, tolerance 5). Cards open on click or Enter.
-- **Empty states:** one short line and a primary action.
-- **Quick-add failure or rate limit (planned):** open a pre-filled manual form. Task creation is never blocked.
-- **Quota exhausted (planned):** a short notice and cached sample answers.
-- **Motion:** only small transitions; spinners and pulses use `motion-safe`; the chart animation is off.
+### Insight
 
-## 6. PWA
+Insight (RAG) provides suggested questions and a question input. Responses appear in a conversation view; task citations are clickable and open the cited task on the board. Loading, request-error, and sample-answer states are shown in the conversation.
 
-Installable only: web manifest and icons (task 4.5, not built). No offline caching in v1. A later service worker may cache static assets only, with `/api/*` and React Server Component requests kept network-only, because caching them by URL serves broken payloads.
+### Members
 
-## 7. Branding
+The Members page lists workspace members and their roles. Owners can invite existing TaskSight users, change roles, and remove members. Members can leave a workspace when allowed. The page also supports creating a workspace and prevents the last owner from leaving or being demoted.
 
-Name: TaskSight. Tagline (README, PRD, page metadata): "clarity into what matters". In-app line on the login and register screens: "your AI task companion". The in-app assistant is called Insight.
+### Usage
+
+The Usage page filters data by the last 24 hours, 7 days, 14 days, or 30 days. It shows calls, tokens, estimated cost, daily quota, and a per-feature table with p95 latency and cache/sample counts. Loading, error, retry, and no-usage states are included.
+
+## Task dialog
+
+The shared task dialog creates, edits, deletes, or displays a task in read-only mode. Editable tasks include title, description, status, priority, due date, assignee, labels, and subtasks. Field validation appears next to the relevant input. Deletion requires confirmation.
+
+For saved tasks, the dialog can request subtask suggestions and let the user select which to add. It can also request agent-proposed changes. The proposal is shown as a before-and-after diff; the user can approve or reject it. Changes are not applied before approval.
+
+## Shared components
+
+- **Page and workspace:** `PageShell`, `WorkspaceSwitcher`, `NoWorkspace`, `WakeScreen`, `ThemeToggle`
+- **Task entry and editing:** `CommandBar`, `TaskDialog`, `SubtaskEditor`, `SubtaskSuggestions`
+- **Board:** `BoardFilters`, `KanbanColumn`, `TaskCard`, `PriorityBadge`, `DueDate`
+- **Dashboard:** `DashboardStats`, `StatCard`, `TaskRow`, `DashboardChart`, `Sparkline`
+- **AI and usage:** `DiffView`, `AiUsageDashboard`
+- **General UI:** shared Button, Card, Badge, Input, Label, Select, Textarea, and Dialog components
+
+## Interface states
+
+- Pages display loading text or placeholders while data is being fetched.
+- Request failures show an error and, where provided, a retry action.
+- Empty task lists, empty usage, and the absence of a workspace have dedicated messages.
+- Read-only users cannot edit tasks or drag them between board columns.
+- Reduced-motion-aware utility classes are used for loading animations.
+- The API wake screen explains that the free-tier backend can sleep while idle and offers a retry if it does not respond.
