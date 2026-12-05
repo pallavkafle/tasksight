@@ -79,7 +79,6 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
-      {/* Desktop sidebar */}
       <aside className="hidden w-56 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
         <div className="flex h-14 items-center gap-2.5 px-4">
           <span className="flex size-7 items-center justify-center rounded-lg bg-coral text-coral-foreground">
@@ -135,7 +134,6 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
 
-      {/* Main column */}
       <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-4 md:hidden">
           <span className="text-lg font-semibold text-primary">TaskSight</span>

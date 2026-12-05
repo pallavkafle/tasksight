@@ -1,7 +1,7 @@
 import type { LlmFeature } from "@tasksight/shared";
 
 // Saved answers used when the AI is rate limited, over quota, has no key, or is down.
-// Synthetic data only. When the schema for a feature is defined (tasks 3.3, 3.9), edit its
+// Synthetic data only. Each sample must pass the schema of its feature; edit its
 // sample here and keep a test that the sample passes that schema.
 const SAMPLES: Partial<Record<LlmFeature, string>> = {
   parse_task: JSON.stringify({

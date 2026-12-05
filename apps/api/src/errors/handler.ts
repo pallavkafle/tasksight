@@ -3,7 +3,6 @@ import mongoose from "mongoose";
 import type { ApiError } from "@tasksight/shared";
 import { AppError } from "./AppError";
 
-// Runs when no route matched
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(new AppError("NOT_FOUND", `Route not found: ${req.method} ${req.path}`));
 };
