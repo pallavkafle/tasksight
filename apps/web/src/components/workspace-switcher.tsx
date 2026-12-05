@@ -1,31 +1,30 @@
 "use client";
 
-import { cn } from "cn";
 import { useAuth } from "@/lib/auth-context";
-import { selectClass } from "@/components/ui/select-class";
+import { Select } from "@/components/ui/select";
 
-export function WorkspaceSwitcher({ className }: { className?: string }) {
+/** `tone="sidebar"` is for the teal sidebar; default is for light surfaces. */
+export function WorkspaceSwitcher({
+  className,
+  tone = "default",
+}: {
+  className?: string;
+  tone?: "default" | "sidebar";
+}) {
   const { workspaces, workspaceId, selectWorkspace } = useAuth();
 
   if (workspaces.length === 0) return null;
 
   return (
     <div className={className}>
-      <label htmlFor="workspace-switcher" className="sr-only">
-        Workspace
-      </label>
-      <select
-        id="workspace-switcher"
-        value={workspaceId ?? ""}
-        onChange={(e) => selectWorkspace(e.target.value)}
-        className={cn(selectClass, "h-10 w-full min-w-0 border-transparent font-medium")}
-      >
-        {workspaces.map((w) => (
-          <option key={w.id} value={w.id}>
-            {w.name}
-          </option>
-        ))}
-      </select>
+      <Select
+        ariaLabel="Workspace"
+        value={workspaceId}
+        onValueChange={selectWorkspace}
+        options={workspaces.map((w) => ({ value: w.id, label: w.name }))}
+        tone={tone}
+        className="w-full font-medium"
+      />
     </div>
   );
 }

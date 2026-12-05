@@ -7,15 +7,25 @@ const PRIORITY: Record<Task["priority"], { label: string; dot: string }> = {
   low: { label: "Low", dot: "bg-muted-foreground/50" },
 };
 
-/** Neutral pill with a status dot. Coral is reserved for things that need action. */
+/** Neutral pill with a dot. `dotOnly` is for dense lists. Coral is for things needing action. */
 export function PriorityBadge({
   priority,
+  dotOnly = false,
   className,
 }: {
   priority: Task["priority"];
+  dotOnly?: boolean;
   className?: string;
 }) {
   const p = PRIORITY[priority];
+  if (dotOnly) {
+    return (
+      <span title={`${p.label} priority`} className={cn("inline-flex", className)}>
+        <span aria-hidden="true" className={cn("size-2 rounded-full", p.dot)} />
+        <span className="sr-only">{p.label} priority</span>
+      </span>
+    );
+  }
   return (
     <span
       className={cn(

@@ -4,9 +4,15 @@ import { useEffect, useState } from "react";
 import { TASK_PRIORITIES, taskPrioritySchema, type WorkspaceMember } from "@tasksight/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { EMPTY_FILTERS, type TaskFilters } from "@/lib/tasks-api";
 
-import { selectClass } from "@/components/ui/select-class";
+const ALL = "all";
+
+const PRIORITY_OPTIONS = [
+  { value: ALL, label: "All priorities" },
+  ...TASK_PRIORITIES.map((p) => ({ value: p, label: p.charAt(0).toUpperCase() + p.slice(1) })),
+];
 
 interface BoardFiltersProps {
   value: TaskFilters;
@@ -26,39 +32,31 @@ export function BoardFilters({ value, onChange, members }: BoardFiltersProps) {
   }, [labelText, value, onChange]);
 
   const active = Boolean(value.priority || value.assigneeId || value.label);
+  const assigneeOptions = [
+    { value: ALL, label: "All assignees" },
+    ...members.map((m) => ({ value: m.userId, label: m.name })),
+  ];
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select
-        aria-label="Filter by priority"
-        className={selectClass}
-        value={value.priority}
-        onChange={(e) => {
-          const r = taskPrioritySchema.safeParse(e.target.value);
+      <Select
+        ariaLabel="Filter by priority"
+        className="w-36"
+        value={value.priority || ALL}
+        options={PRIORITY_OPTIONS}
+        onValueChange={(v) => {
+          const r = taskPrioritySchema.safeParse(v);
           onChange({ ...value, priority: r.success ? r.data : "" });
         }}
-      >
-        <option value="">All priorities</option>
-        {TASK_PRIORITIES.map((p) => (
-          <option key={p} value={p}>
-            {p.charAt(0).toUpperCase() + p.slice(1)}
-          </option>
-        ))}
-      </select>
+      />
 
-      <select
-        aria-label="Filter by assignee"
-        className={selectClass}
-        value={value.assigneeId}
-        onChange={(e) => onChange({ ...value, assigneeId: e.target.value })}
-      >
-        <option value="">All assignees</option>
-        {members.map((m) => (
-          <option key={m.userId} value={m.userId}>
-            {m.name}
-          </option>
-        ))}
-      </select>
+      <Select
+        ariaLabel="Filter by assignee"
+        className="w-40"
+        value={value.assigneeId || ALL}
+        options={assigneeOptions}
+        onValueChange={(v) => onChange({ ...value, assigneeId: v === ALL ? "" : v })}
+      />
 
       <Input
         aria-label="Filter by label"

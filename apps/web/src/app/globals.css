@@ -10,10 +10,10 @@
 
   /* TaskSight brand tokens */
   --bg: #e8ecef;
-  --surface: #f4f6f8;
-  --border: #cbd5e1;
+  --surface: #cbd5e1;
+  --border: #b3c0cf;
   --text: #0e1b1f;
-  --muted-text: #55656f;
+  --muted-text: #3f4e57;
   --brand: #0f5560;
   --brand-2: #1b7c8a;
   --danger: #b42318;
@@ -30,17 +30,17 @@
   /* shadcn tokens */
   --background: var(--bg);
   --foreground: var(--text);
-  --card: #f4f6f8;
+  --card: #cbd5e1;
   --card-foreground: var(--text);
-  --popover: #f9fafb;
+  --popover: #f1f4f7;
   --popover-foreground: var(--text);
   --primary: var(--brand);
   --primary-foreground: #ffffff;
-  --secondary: #dce3e8;
+  --secondary: #bac6d3;
   --secondary-foreground: var(--text);
 
   /* Muted is a SURFACE, muted-foreground is TEXT (W-12) */
-  --muted: #dce3e8;
+  --muted: #bac6d3;
   --muted-foreground: var(--muted-text);
 
   --accent: rgba(15, 85, 96, 0.08);
@@ -125,6 +125,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-card: 0 1px 2px rgba(14, 27, 31, 0.08), 0 2px 8px -2px rgba(14, 27, 31, 0.08);
 }
 
 @layer base {
@@ -138,10 +140,15 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    letter-spacing: -0.011em;
   }
 }
 
 @layer components {
+  .select-field.select-field-light,
+  .dark .select-field.select-field-light {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e8f1f2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
   .select-field {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2355656f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;

@@ -61,7 +61,7 @@ export function TaskCard({ task, disabled, onOpen, memberNames }: TaskCardProps)
       onKeyDown={(e) => {
         if (e.key === "Enter") onOpen?.(task);
       }}
-      className={`group relative flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 transition-colors hover:border-primary/40 ${
+      className={`group relative flex flex-col gap-2 rounded-lg border bg-card p-3 shadow-card transition-colors hover:border-primary/50 ${
         disabled ? "cursor-default" : "cursor-grab active:cursor-grabbing"
       }`}
     >
@@ -71,7 +71,7 @@ export function TaskCard({ task, disabled, onOpen, memberNames }: TaskCardProps)
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           )}
           <span
-            className={`text-sm font-medium leading-snug ${
+            className={`text-[13px] font-medium leading-snug ${
               done ? "text-muted-foreground line-through" : ""
             }`}
           >

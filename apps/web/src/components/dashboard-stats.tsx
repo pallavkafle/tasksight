@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CalendarClock, CheckCircle2, Clock } from "lucide-react";
+import { AlertCircle, CalendarClock, CheckCircle2, Clock, ListTodo } from "lucide-react";
 import type { TaskStatsResponse } from "@tasksight/shared";
 import { StatCard } from "@/components/stat-card";
 
@@ -12,7 +12,8 @@ interface DashboardStatsProps {
 
 export function DashboardStats({ stats, overdue, dueThisWeek }: DashboardStatsProps) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <StatCard label="Total tasks" value={stats.total} icon={<ListTodo className="size-4" />} />
       <StatCard
         label="Overdue"
         value={overdue}
@@ -22,7 +23,6 @@ export function DashboardStats({ stats, overdue, dueThisWeek }: DashboardStatsPr
       <StatCard
         label="Due this week"
         value={dueThisWeek}
-        hint="Next 7 days"
         icon={<CalendarClock className="size-4" />}
       />
       <StatCard
@@ -33,7 +33,6 @@ export function DashboardStats({ stats, overdue, dueThisWeek }: DashboardStatsPr
       <StatCard
         label="Done this week"
         value={stats.completedLast7Days}
-        hint="Last 7 days"
         icon={<CheckCircle2 className="size-4" />}
       />
     </div>

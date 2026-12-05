@@ -1,111 +1,116 @@
 "use client";
 
 import { AiUsageResponse } from "@tasksight/shared";
+import { Activity, Coins, DollarSign, Gauge } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Activity, Coins, DollarSign, Clock } from "lucide-react";
+import { StatCard } from "@/components/stat-card";
 
-function formatCurrency(val: number | null) {
-  if (val === null) return "Unpriced";
+function money(val: number | null): string {
+  if (val === null) return "n/a";
   return `$${val.toFixed(4)}`;
 }
 
-function formatLatency(val: number | null) {
-  if (val === null) return "N/A";
-  return `${val}ms`;
+function latency(ms: number | null): string {
+  if (ms === null) return "n/a";
+  return `${ms.toLocaleString("en-US")} ms`;
 }
 
+const SLOW_MS = 30_000;
+
 const FEATURE_LABELS: Record<string, string> = {
-  parse_task: "Quick Add",
+  parse_task: "Quick add",
   subtasks: "Subtasks",
-  ask: "Insight (RAG)",
+  ask: "Insight",
   agent: "Agent",
   embed: "Embeddings",
 };
 
+const TH_BASE = "px-3 py-2 text-xs font-medium text-muted-foreground";
+const TH = `${TH_BASE} text-right`;
+const TD = "px-3 py-2 text-right tabular-nums";
+
 export function AiUsageDashboard({ data }: { data: AiUsageResponse }) {
   const features = ["parse_task", "subtasks", "ask", "agent", "embed"] as const;
+  const { usedToday, limit } = data.quota;
+  const quotaPct = limit > 0 ? Math.min(100, Math.round((usedToday / limit) * 100)) : 0;
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Calls</CardTitle>
-            <Activity className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.total.calls.toLocaleString()}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Estimated Cost at paid-tier prices
-            </CardTitle>
-            <DollarSign className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(data.total.estCost)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Tokens</CardTitle>
-            <Coins className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {(data.total.tokensIn + data.total.tokensOut).toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Daily Quota</CardTitle>
-            <Clock className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {data.quota.usedToday}{" "}
-              <span className="text-sm text-muted-foreground font-normal">
-                / {data.quota.limit}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          label="Calls"
+          value={data.total.calls.toLocaleString()}
+          icon={<Activity className="size-4" />}
+        />
+        <StatCard
+          label="Tokens"
+          value={(data.total.tokensIn + data.total.tokensOut).toLocaleString()}
+          icon={<Coins className="size-4" />}
+        />
+        <StatCard
+          label="Est. cost"
+          hint="paid-tier prices"
+          value={money(data.total.estCost)}
+          icon={<DollarSign className="size-4" />}
+        />
+        <StatCard
+          label="Daily quota"
+          value={`${usedToday} / ${limit}`}
+          icon={<Gauge className="size-4" />}
+        >
+          <div
+            role="progressbar"
+            aria-label="Daily quota used"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={quotaPct}
+            className="h-1.5 w-14 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className={`h-full rounded-full ${quotaPct >= 80 ? "bg-coral" : "bg-primary"}`}
+              style={{ width: `${quotaPct}%` }}
+            />
+          </div>
+        </StatCard>
       </div>
 
-      <Card>
+      <Card size="sm">
         <CardHeader>
-          <CardTitle>Usage by Feature</CardTitle>
+          <CardTitle>By feature</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
-              <tr>
-                <th className="px-4 py-3 font-medium">Feature</th>
-                <th className="px-4 py-3 font-medium text-right">Calls</th>
-                <th className="px-4 py-3 font-medium text-right">Cost at paid-tier prices</th>
-                <th className="px-4 py-3 font-medium text-right">Tokens (In/Out)</th>
-                <th className="px-4 py-3 font-medium text-right">p95 Latency</th>
-                <th className="px-4 py-3 font-medium text-right">Cache / Samples</th>
+          <table className="w-full text-[13px]">
+            <thead>
+              <tr className="border-b">
+                <th className={`${TH_BASE} text-left`}>Feature</th>
+                <th className={TH}>Calls</th>
+                <th className={TH}>Cost</th>
+                <th className={TH}>Tokens in / out</th>
+                <th className={TH}>p95 latency</th>
+                <th className={TH}>Cache / samples</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {features.map((key) => {
-                const metrics = data.byFeature[key];
-                if (!metrics) return null;
+                const m = data.byFeature[key];
+                if (!m) return null;
+                const slow = m.p95LatencyMs !== null && m.p95LatencyMs > SLOW_MS;
                 return (
-                  <tr key={key} className="hover:bg-muted/50 transition-colors">
-                    <td className="px-4 py-3 font-medium">{FEATURE_LABELS[key] || key}</td>
-                    <td className="px-4 py-3 text-right">{metrics.calls.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-right">{formatCurrency(metrics.estCost)}</td>
-                    <td className="px-4 py-3 text-right">
-                      {metrics.tokensIn.toLocaleString()} / {metrics.tokensOut.toLocaleString()}
+                  <tr key={key} className="transition-colors hover:bg-foreground/5">
+                    <td className="px-3 py-2 font-medium">{FEATURE_LABELS[key] ?? key}</td>
+                    <td className={TD}>{m.calls.toLocaleString()}</td>
+                    <td className={TD}>{money(m.estCost)}</td>
+                    <td className={TD}>
+                      {m.tokensIn.toLocaleString()} / {m.tokensOut.toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-right">{formatLatency(metrics.p95LatencyMs)}</td>
-                    <td className="px-4 py-3 text-right text-muted-foreground">
-                      {metrics.cacheHits} / {metrics.samples}
+                    <td
+                      className={`${TD} ${slow ? "font-medium text-coral-ink" : ""}`}
+                      title={slow ? "Slow: over 30 s" : undefined}
+                    >
+                      {latency(m.p95LatencyMs)}
+                    </td>
+                    <td className={`${TD} text-muted-foreground`}>
+                      {m.cacheHits} / {m.samples}
                     </td>
                   </tr>
                 );

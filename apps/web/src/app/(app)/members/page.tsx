@@ -12,14 +12,18 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
+import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mail, Shield, UserPlus } from "lucide-react";
+import { Select } from "@/components/ui/select";
 
-import { selectClass } from "@/components/ui/select-class";
+const ROLE_OPTIONS = WORKSPACE_ROLES.map((r) => ({
+  value: r,
+  label: r.charAt(0).toUpperCase() + r.slice(1),
+}));
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : fallback;
@@ -128,65 +132,142 @@ export default function MembersPage() {
   const currentName = workspaces.find((w) => w.id === workspaceId)?.name;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Team Members</h1>
-        <p className="text-sm text-muted-foreground">
-          {currentName ? `Workspace: ${currentName}` : "Manage who has access to a workspace."}
-        </p>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Create a workspace</CardTitle>
-          <CardDescription>You will be its owner and can invite people.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleCreate} className="flex flex-col gap-2 sm:flex-row" noValidate>
-            <div className="w-full max-w-md space-y-1">
-              <Label htmlFor="workspace-name" className="sr-only">
-                Workspace name
-              </Label>
-              <Input
-                id="workspace-name"
-                placeholder="Workspace name"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                aria-invalid={Boolean(newNameError)}
-              />
-              {newNameError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {newNameError}
-                </p>
-              )}
-            </div>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Creating..." : "Create"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
+    <PageShell title="Members" description={currentName ?? "Manage who has access to a workspace."}>
       {!workspaceId && (
         <p className="text-sm text-muted-foreground">
-          You are not in a workspace yet. Create one above.
+          You are not in a workspace yet. Create one below.
         </p>
       )}
 
-      {workspaceId && isLoading && <p className="text-muted-foreground">Loading members...</p>}
+      {workspaceId && isLoading && (
+        <p className="text-sm text-muted-foreground">Loading members...</p>
+      )}
       {workspaceId && error && (
         <p role="alert" className="text-sm text-destructive">
           {errorMessage(error, "Could not load members")}
         </p>
       )}
 
-      {workspaceId && isOwner && (
-        <Card className="border-primary/20 bg-primary/5">
+      {workspaceId && !isLoading && (
+        <Card size="sm">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <UserPlus className="h-5 w-5" /> Invite a teammate
+            <CardTitle>
+              People{" "}
+              <span className="font-normal text-muted-foreground tabular-nums">
+                {members.length}
+              </span>
             </CardTitle>
-            <CardDescription>They must already have a TaskSight account.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {actionError && (
+              <p role="alert" className="mb-2 text-sm text-destructive">
+                {actionError}
+              </p>
+            )}
+            <ul className="-my-1 divide-y">
+              {members.map((m) => {
+                const isSelf = m.userId === user?.id;
+                const isLastOwner = m.role === "owner" && ownerCount <= 1;
+                const confirming = confirmingId === m.userId;
+                return (
+                  <li
+                    key={m.userId}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                      >
+                        {m.name.charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0 leading-tight">
+                        <p className="truncate text-[13px] font-medium">
+                          {m.name}
+                          {isSelf && (
+                            <span className="font-normal text-muted-foreground"> (you)</span>
+                          )}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isOwner ? (
+                        <Select
+                          ariaLabel={`Role for ${m.name}`}
+                          className="w-28"
+                          value={m.role}
+                          options={ROLE_OPTIONS}
+                          disabled={roleMutation.isPending || (isSelf && isLastOwner)}
+                          onValueChange={(v) => {
+                            const r = workspaceRoleSchema.safeParse(v);
+                            if (r.success) roleMutation.mutate({ userId: m.userId, role: r.data });
+                          }}
+                        />
+                      ) : (
+                        <Badge
+                          variant={m.role === "owner" ? "default" : "secondary"}
+                          className="capitalize"
+                        >
+                          {m.role}
+                        </Badge>
+                      )}
+
+                      {isOwner && !isSelf && !confirming && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setConfirmingId(m.userId)}
+                        >
+                          Remove
+                        </Button>
+                      )}
+                      {isSelf && !isLastOwner && !confirming && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setConfirmingId(m.userId)}
+                        >
+                          Leave
+                        </Button>
+                      )}
+                      {isSelf && isLastOwner && (
+                        <span className="text-xs text-muted-foreground">
+                          Last owner: make someone else an owner to leave
+                        </span>
+                      )}
+                      {confirming && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={removeMutation.isPending || leaveMutation.isPending}
+                            onClick={() =>
+                              isSelf ? leaveMutation.mutate() : removeMutation.mutate(m.userId)
+                            }
+                          >
+                            {isSelf ? "Confirm leave" : "Confirm remove"}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => setConfirmingId(null)}>
+                            Cancel
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {workspaceId && isOwner && (
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle>Invite a teammate</CardTitle>
+            <CardDescription>They need an existing TaskSight account.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleInvite} className="flex flex-col gap-2 sm:flex-row" noValidate>
@@ -196,26 +277,20 @@ export default function MembersPage() {
                 aria-label="Email to invite"
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
-                className="max-w-md"
                 aria-invalid={Boolean(inviteError)}
               />
-              <select
-                aria-label="Role for the invited person"
+              <Select
+                ariaLabel="Role for the invited person"
+                className="sm:w-32"
                 value={inviteRole}
-                onChange={(e) => {
-                  const r = workspaceRoleSchema.safeParse(e.target.value);
+                options={ROLE_OPTIONS}
+                onValueChange={(v) => {
+                  const r = workspaceRoleSchema.safeParse(v);
                   if (r.success) setInviteRole(r.data);
                 }}
-                className={selectClass}
-              >
-                {WORKSPACE_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
+              />
               <Button type="submit" disabled={inviteMutation.isPending}>
-                {inviteMutation.isPending ? "Sending..." : "Send Invite"}
+                {inviteMutation.isPending ? "Sending..." : "Invite"}
               </Button>
             </form>
             {inviteError && (
@@ -227,106 +302,34 @@ export default function MembersPage() {
         </Card>
       )}
 
-      {workspaceId && !isLoading && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Current Members</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {actionError && (
-              <p role="alert" className="text-sm text-destructive">
-                {actionError}
-              </p>
-            )}
-            {members.map((m) => {
-              const isSelf = m.userId === user?.id;
-              const isLastOwner = m.role === "owner" && ownerCount <= 1;
-              const confirming = confirmingId === m.userId;
-              return (
-                <div
-                  key={m.userId}
-                  className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 font-bold text-primary">
-                      {m.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="font-medium">
-                        {m.name} {isSelf && "(You)"}
-                      </p>
-                      <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <Mail className="h-3 w-3" /> {m.email}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {isOwner ? (
-                      <select
-                        aria-label={`Role for ${m.name}`}
-                        value={m.role}
-                        disabled={roleMutation.isPending || (isSelf && isLastOwner)}
-                        onChange={(e) => {
-                          const r = workspaceRoleSchema.safeParse(e.target.value);
-                          if (r.success) roleMutation.mutate({ userId: m.userId, role: r.data });
-                        }}
-                        className={selectClass}
-                      >
-                        {WORKSPACE_ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <Badge
-                        variant={m.role === "owner" ? "default" : "secondary"}
-                        className="capitalize"
-                      >
-                        <Shield className="mr-1 h-3 w-3" /> {m.role}
-                      </Badge>
-                    )}
-
-                    {isOwner && !isSelf && !confirming && (
-                      <Button size="sm" variant="outline" onClick={() => setConfirmingId(m.userId)}>
-                        Remove
-                      </Button>
-                    )}
-                    {isSelf && !isLastOwner && !confirming && (
-                      <Button size="sm" variant="outline" onClick={() => setConfirmingId(m.userId)}>
-                        Leave
-                      </Button>
-                    )}
-                    {isSelf && isLastOwner && (
-                      <span className="text-xs text-muted-foreground">
-                        Last owner: make someone else an owner to leave
-                      </span>
-                    )}
-                    {confirming && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={removeMutation.isPending || leaveMutation.isPending}
-                          onClick={() =>
-                            isSelf ? leaveMutation.mutate() : removeMutation.mutate(m.userId)
-                          }
-                        >
-                          {isSelf ? "Confirm leave" : "Confirm remove"}
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => setConfirmingId(null)}>
-                          Cancel
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      )}
-    </div>
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle>New workspace</CardTitle>
+          <CardDescription>You will be its owner and can invite people.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleCreate} className="flex flex-col gap-2 sm:flex-row" noValidate>
+            <Label htmlFor="workspace-name" className="sr-only">
+              Workspace name
+            </Label>
+            <Input
+              id="workspace-name"
+              placeholder="Workspace name"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              aria-invalid={Boolean(newNameError)}
+            />
+            <Button type="submit" disabled={createMutation.isPending}>
+              {createMutation.isPending ? "Creating..." : "Create"}
+            </Button>
+          </form>
+          {newNameError && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {newNameError}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </PageShell>
   );
 }

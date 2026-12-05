@@ -7,22 +7,53 @@ import { useAuth } from "@/lib/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandBar } from "@/components/command-bar";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
-import { LogOut, Home, KanbanSquare, Users, MessageSquare, TrendingUp } from "lucide-react";
+import {
+  Check,
+  Home,
+  KanbanSquare,
+  LogOut,
+  MessageSquare,
+  TrendingUp,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const NAV_ITEMS = [
+type NavItem = { name: string; href: string; icon: LucideIcon };
+
+const MAIN_NAV: NavItem[] = [
   { name: "Dashboard", href: "/", icon: Home },
   { name: "Board", href: "/board", icon: KanbanSquare },
-  { name: "Insight", href: "/chat", icon: MessageSquare },
-  { name: "Usage", href: "/usage", icon: TrendingUp },
-  { name: "Members", href: "/members", icon: Users },
+  { name: "Insight (RAG)", href: "/chat", icon: MessageSquare },
 ];
+const MANAGE_NAV: NavItem[] = [
+  { name: "Members", href: "/members", icon: Users },
+  { name: "Usage", href: "/usage", icon: TrendingUp },
+];
+const NAV_ITEMS = [...MAIN_NAV, ...MANAGE_NAV];
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const first = parts[0]?.charAt(0) ?? "";
   const last = parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? "") : "";
   return (first + last).toUpperCase() || "?";
+}
+
+function SideLink({ item, active }: { item: NavItem; active: boolean }) {
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+        active
+          ? "bg-white/15 text-sidebar-foreground before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-coral"
+          : "text-sidebar-foreground/75 hover:bg-white/10 hover:text-sidebar-foreground"
+      }`}
+    >
+      <item.icon className="size-4" />
+      {item.name}
+    </Link>
+  );
 }
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
@@ -49,50 +80,48 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       {/* Desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
-        <div className="flex h-16 items-center px-5">
-          <span className="text-lg font-semibold tracking-tight">TaskSight</span>
+      <aside className="hidden w-56 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
+        <div className="flex h-14 items-center gap-2.5 px-4">
+          <span className="flex size-7 items-center justify-center rounded-lg bg-coral text-coral-foreground">
+            <Check className="size-4" strokeWidth={3} />
+          </span>
+          <span className="text-[15px] font-semibold tracking-tight">TaskSight</span>
         </div>
 
-        <div className="px-3 pb-4">
-          <WorkspaceSwitcher />
+        <div className="px-3 pb-3">
+          <WorkspaceSwitcher tone="sidebar" />
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-          {NAV_ITEMS.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? "bg-white/15 text-sidebar-foreground"
-                    : "text-sidebar-foreground/75 hover:bg-white/10 hover:text-sidebar-foreground"
-                }`}
-              >
-                <item.icon className="size-4" />
-                {item.name}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-3">
+          <div className="space-y-0.5">
+            {MAIN_NAV.map((item) => (
+              <SideLink key={item.name} item={item} active={pathname === item.href} />
+            ))}
+          </div>
+          <p className="px-3 pt-5 pb-1 text-[11px] font-medium tracking-wider text-sidebar-foreground/70 uppercase">
+            Manage
+          </p>
+          <div className="space-y-0.5">
+            {MANAGE_NAV.map((item) => (
+              <SideLink key={item.name} item={item} active={pathname === item.href} />
+            ))}
+          </div>
         </nav>
 
         <div className="border-t border-white/10 p-3">
-          <div className="flex items-center gap-3 px-1">
+          <div className="flex items-center gap-2.5 px-1">
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-semibold"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-[11px] font-semibold"
             >
               {initials(user.name)}
             </span>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-sm font-medium">{user.name}</p>
-              <p className="truncate text-xs text-sidebar-foreground/75">{user.email}</p>
+              <p className="truncate text-[13px] font-medium">{user.name}</p>
+              <p className="truncate text-[11px] text-sidebar-foreground/70">{user.email}</p>
             </div>
           </div>
-          <div className="mt-3 flex items-center gap-1">
+          <div className="mt-2 flex items-center gap-1">
             <ThemeToggle className="text-sidebar-foreground/80 hover:bg-white/10 hover:text-sidebar-foreground" />
             <Button
               variant="ghost"
@@ -119,11 +148,11 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-4 py-6 md:px-10 md:py-8">{children}</div>
+        <div className="flex-1 overflow-y-auto px-5 py-4 md:px-6 md:py-5">{children}</div>
 
         {pathname !== "/chat" && <CommandBar />}
 
-        <nav className="flex h-16 shrink-0 items-center justify-around border-t bg-card pb-safe md:hidden">
+        <nav className="flex h-14 shrink-0 items-center justify-around border-t bg-card pb-safe md:hidden">
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href;
             return (
