@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EMPTY_FILTERS, type TaskFilters } from "@/lib/tasks-api";
 
-const selectClass =
-  "h-8 rounded-lg border border-input bg-card px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+import { selectClass } from "@/components/ui/select-class";
 
 interface BoardFiltersProps {
   value: TaskFilters;
