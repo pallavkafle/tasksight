@@ -189,8 +189,8 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
       {loading && (
         <div role="status" className="space-y-3">
           <p className="sr-only">Loading dashboard</p>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {[0, 1, 2, 3, 4].map((i) => (
               <div key={i} className="h-[62px] rounded-xl bg-muted motion-safe:animate-pulse" />
             ))}
           </div>
