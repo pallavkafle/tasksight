@@ -36,7 +36,7 @@ export default function UsagePage() {
   return (
     <PageShell
       title="AI usage"
-      description="Calls, tokens and free-tier limits."
+      description="Calls, tokens, cost and daily quota."
       actions={
         <Select
           ariaLabel="Time range"

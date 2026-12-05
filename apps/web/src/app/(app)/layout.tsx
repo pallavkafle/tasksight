@@ -24,7 +24,7 @@ type NavItem = { name: string; href: string; icon: LucideIcon };
 const MAIN_NAV: NavItem[] = [
   { name: "Dashboard", href: "/", icon: Home },
   { name: "Board", href: "/board", icon: KanbanSquare },
-  { name: "Insight", href: "/chat", icon: MessageSquare },
+  { name: "Insight (RAG)", href: "/chat", icon: MessageSquare },
 ];
 const MANAGE_NAV: NavItem[] = [
   { name: "Members", href: "/members", icon: Users },

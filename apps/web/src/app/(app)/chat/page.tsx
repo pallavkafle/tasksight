@@ -85,7 +85,7 @@ export default function ChatPage() {
 
   return (
     <PageShell
-      title="Insight"
+      title="Insight (RAG)"
       description="Ask about your tasks. Answers link to the tasks they use."
 
       className="h-full min-h-[24rem]"

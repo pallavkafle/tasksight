@@ -6,14 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCard } from "@/components/stat-card";
 
 function money(val: number | null): string {
-  if (val === null) return "—";
-  if (val === 0) return "Free";
-  return `$${val.toFixed(val < 1 ? 4 : 2)}`;
+  if (val === null) return "n/a";
+  return `$${val.toFixed(4)}`;
 }
 
 function latency(ms: number | null): string {
-  if (ms === null) return "—";
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+  if (ms === null) return "n/a";
+  return `${ms.toLocaleString("en-US")} ms`;
 }
 
 const SLOW_MS = 30_000;

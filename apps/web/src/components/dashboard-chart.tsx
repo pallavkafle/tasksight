@@ -2,41 +2,47 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
-  Cell,
-  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { cn } from "cn";
 
 export interface ChartPoint {
   date: string;
   completed: number;
 }
 
-export function DashboardChart({ data }: { data: ChartPoint[] }) {
+export function DashboardChart({ data, className }: { data: ChartPoint[]; className?: string }) {
   const total = data.reduce((sum, d) => sum + d.completed, 0);
   const summary = data.map((d) => `${d.date}: ${d.completed}`).join(", ");
 
   return (
-    <Card size="sm">
+    <Card size="sm" className={cn(className)}>
       <CardHeader>
         <CardTitle>
-          Completed <span className="font-normal text-muted-foreground">last 7 days</span>
+          Weekly progress{" "}
+          <span className="font-normal text-muted-foreground">tasks completed, last 7 days</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="relative min-h-[200px] flex-1">
+      <CardContent className="relative min-h-[140px] flex-1">
         <div
           role="img"
           aria-label={`Tasks completed per day. ${summary}`}
           className="absolute inset-x-3 top-0 bottom-0"
         >
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 20, right: 4, left: 4, bottom: 0 }}>
+            <AreaChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+              <defs>
+                <linearGradient id="colorCompleted" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--brand)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="var(--brand)" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
               <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
               <XAxis
                 dataKey="date"
@@ -45,9 +51,15 @@ export function DashboardChart({ data }: { data: ChartPoint[] }) {
                 tickLine={false}
                 axisLine={false}
               />
-              <YAxis hide domain={[0, (max: number) => Math.max(max, 3)]} />
+              <YAxis
+                stroke="var(--muted-foreground)"
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+                allowDecimals={false}
+                domain={[0, (max: number) => Math.max(max, 3)]}
+              />
               <Tooltip
-                cursor={{ fill: "var(--muted)", opacity: 0.6 }}
                 contentStyle={{
                   backgroundColor: "var(--popover)",
                   borderColor: "var(--border)",
@@ -56,29 +68,18 @@ export function DashboardChart({ data }: { data: ChartPoint[] }) {
                 }}
                 itemStyle={{ color: "var(--text)" }}
               />
-              <Bar
+              <Area
+                type="monotone"
                 dataKey="completed"
                 name="Completed"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={40}
+                stroke="var(--brand)"
+                strokeWidth={2}
+                fill="url(#colorCompleted)"
+                dot={{ r: 3, fill: "var(--brand)", strokeWidth: 0 }}
+                activeDot={{ r: 5 }}
                 isAnimationActive={false}
-              >
-                {data.map((point, i) => (
-                  <Cell
-                    key={point.date + i}
-                    fill="var(--brand)"
-                    fillOpacity={i === data.length - 1 ? 1 : 0.7}
-                  />
-                ))}
-                <LabelList
-                  dataKey="completed"
-                  position="top"
-                  fontSize={12}
-                  fill="var(--foreground)"
-                  formatter={(v: unknown) => (Number(v) > 0 ? String(v) : "")}
-                />
-              </Bar>
-            </BarChart>
+              />
+            </AreaChart>
           </ResponsiveContainer>
         </div>
         {total === 0 && (

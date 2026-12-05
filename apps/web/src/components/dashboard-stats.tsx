@@ -12,7 +12,7 @@ interface DashboardStatsProps {
 
 export function DashboardStats({ stats, overdue, dueThisWeek }: DashboardStatsProps) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
       <StatCard label="Total tasks" value={stats.total} icon={<ListTodo className="size-4" />} />
       <StatCard
         label="Overdue"

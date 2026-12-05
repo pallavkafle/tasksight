@@ -19,31 +19,7 @@ import { NoWorkspace } from "@/components/no-workspace";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-const LIST_LIMIT = 8;
-
-function browserTimeZone(): string {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!tz) return "UTC";
-    // Some browsers still report the old spelling for Nepal.
-    return tz === "Asia/Katmandu" ? "Asia/Kathmandu" : tz;
-  } catch {
-    return "UTC";
-  }
-}
-
-function dayLabel(date: string): string {
-  const parsed = new Date(`${date}T12:00:00`);
-  if (Number.isNaN(parsed.getTime())) return date;
-  return parsed.toLocaleDateString("en-US", { weekday: "short" });
-}
-
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "morning";
-  if (hour < 18) return "afternoon";
-  return "evening";
-}
+const LIST_LIMIT = 4;
 
 const QUOTES = [
   { text: "Lost time is never found again.", author: "Benjamin Franklin" },
@@ -78,6 +54,30 @@ function DailyQuote() {
   );
 }
 
+function browserTimeZone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!tz) return "UTC";
+    // Some browsers still report the old spelling for Nepal.
+    return tz === "Asia/Katmandu" ? "Asia/Kathmandu" : tz;
+  } catch {
+    return "UTC";
+  }
+}
+
+function dayLabel(date: string): string {
+  const parsed = new Date(`${date}T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString("en-US", { weekday: "short" });
+}
+
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
+}
+
 function daysUntil(task: Task): number | null {
   return task.dueDate ? differenceInCalendarDays(parseISO(task.dueDate), new Date()) : null;
 }
@@ -94,7 +94,6 @@ function TaskListCard({
   onOpen: (task: Task) => void;
 }) {
   const shown = tasks.slice(0, LIST_LIMIT);
-  const extra = tasks.length - shown.length;
   return (
     <Card size="sm">
       <CardHeader>
@@ -102,15 +101,13 @@ function TaskListCard({
           {title}{" "}
           <span className="font-normal text-muted-foreground tabular-nums">{tasks.length}</span>
         </CardTitle>
-        {extra > 0 && (
-          <CardAction>
-            <Link href="/board" className="text-xs text-primary underline-offset-4 hover:underline">
-              +{extra} more
-            </Link>
-          </CardAction>
-        )}
+        <CardAction>
+          <Link href="/board" className="text-xs text-primary underline-offset-4 hover:underline">
+            View all
+          </Link>
+        </CardAction>
       </CardHeader>
-      <CardContent className="min-h-0 flex-1 overflow-y-auto">
+      <CardContent>
         {shown.length === 0 ? (
           <p className="py-4 text-center text-xs text-muted-foreground">{empty}</p>
         ) : (
@@ -188,8 +185,8 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
   return (
     <PageShell
       title={`Good ${greeting()}${firstName ? `, ${firstName}` : ""}`}
-      className="lg:h-full lg:min-h-[34rem]"
       description={<DailyQuote />}
+      className="lg:h-full lg:min-h-[32rem]"
       actions={
         canWrite && (
           <Button onClick={() => openTask(null)}>
@@ -220,9 +217,9 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
       )}
 
       {loading && (
-        <div role="status" className="space-y-3">
+        <div role="status" className="space-y-4">
           <p className="sr-only">Loading dashboard</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {[0, 1, 2, 3, 4].map((i) => (
               <div key={i} className="h-[62px] rounded-xl bg-muted motion-safe:animate-pulse" />
             ))}
@@ -235,7 +232,7 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
         <>
           <DashboardStats stats={stats.data} overdue={overdue.length} dueThisWeek={dueThisWeek} />
 
-          <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-3 lg:grid-rows-1">
+          <div className="grid gap-4 lg:grid-cols-2">
             <TaskListCard
               title="Overdue"
               tasks={overdue}
@@ -248,8 +245,9 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
               empty={stats.data.total === 0 ? "No tasks yet." : "Nothing in progress."}
               onOpen={openTask}
             />
-            <DashboardChart data={chartData} />
           </div>
+
+          <DashboardChart data={chartData} className="lg:min-h-0 lg:flex-1" />
         </>
       )}
 
