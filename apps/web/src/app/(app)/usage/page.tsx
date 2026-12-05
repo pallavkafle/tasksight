@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchApi } from "@/lib/api";
-import { aiUsageResponseSchema } from "@tasksight/shared";
-import { AiUsageDashboard } from "@/components/ai-usage-dashboard";
-import { Button } from "@/components/ui/button";
 import { Activity } from "lucide-react";
+import { aiUsageResponseSchema } from "@tasksight/shared";
+import { fetchApi } from "@/lib/api";
+import { AiUsageDashboard } from "@/components/ai-usage-dashboard";
+import { EmptyState } from "@/components/empty-state";
+import { PageShell } from "@/components/page-shell";
+import { Button } from "@/components/ui/button";
 import { selectClass } from "@/components/ui/select-class";
 
 export default function UsagePage() {
@@ -25,15 +27,12 @@ export default function UsagePage() {
   });
 
   return (
-    <div className="flex flex-col gap-6 max-w-5xl mx-auto w-full">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">AI Usage & Costs</h1>
-          <p className="text-sm text-muted-foreground">
-            Monitor API calls, tokens, and free-tier limits.
-          </p>
-        </div>
+    <PageShell
+      title="AI usage"
+      description="Calls, tokens and free-tier limits."
+      actions={
         <select
+          aria-label="Time range"
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
           className={selectClass}
@@ -43,12 +42,15 @@ export default function UsagePage() {
           <option value={14}>Last 14 days</option>
           <option value={30}>Last 30 days</option>
         </select>
-      </div>
-
-      {isLoading && <p className="text-muted-foreground">Loading usage data...</p>}
+      }
+    >
+      {isLoading && <p className="text-sm text-muted-foreground">Loading usage data...</p>}
 
       {error && (
-        <div className="rounded-lg bg-destructive/10 p-4 text-destructive flex items-center justify-between">
+        <div
+          role="alert"
+          className="flex items-center justify-between rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+        >
           <p>Failed to load usage data. {error instanceof Error ? error.message : ""}</p>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             Retry
@@ -57,16 +59,14 @@ export default function UsagePage() {
       )}
 
       {data && data.total.calls === 0 && (
-        <div className="flex flex-col items-center justify-center p-12 text-center border rounded-xl bg-card">
-          <Activity className="h-10 w-10 text-muted-foreground mb-4" />
-          <h2 className="text-xl font-bold">No usage data yet</h2>
-          <p className="text-muted-foreground mt-2">
-            Use the AI features to start tracking token costs.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Activity className="size-5" />}
+          title="No usage yet"
+          description="Use the AI features to start tracking tokens and cost."
+        />
       )}
 
       {data && data.total.calls > 0 && <AiUsageDashboard data={data} />}
-    </div>
+    </PageShell>
   );
 }
