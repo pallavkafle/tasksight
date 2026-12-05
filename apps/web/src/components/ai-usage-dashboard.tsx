@@ -26,7 +26,8 @@ const FEATURE_LABELS: Record<string, string> = {
   embed: "Embeddings",
 };
 
-const TH = "px-3 py-2 text-right text-xs font-medium text-muted-foreground";
+const TH_BASE = "px-3 py-2 text-xs font-medium text-muted-foreground";
+const TH = `${TH_BASE} text-right`;
 const TD = "px-3 py-2 text-right tabular-nums";
 
 export function AiUsageDashboard({ data }: { data: AiUsageResponse }) {
@@ -82,7 +83,7 @@ export function AiUsageDashboard({ data }: { data: AiUsageResponse }) {
           <table className="w-full text-[13px]">
             <thead>
               <tr className="border-b">
-                <th className={`${TH} text-left`}>Feature</th>
+                <th className={`${TH_BASE} text-left`}>Feature</th>
                 <th className={TH}>Calls</th>
                 <th className={TH}>Cost</th>
                 <th className={TH}>Tokens in / out</th>

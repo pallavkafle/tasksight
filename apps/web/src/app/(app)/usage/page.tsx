@@ -9,7 +9,14 @@ import { AiUsageDashboard } from "@/components/ai-usage-dashboard";
 import { EmptyState } from "@/components/empty-state";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
-import { selectClass } from "@/components/ui/select-class";
+import { Select } from "@/components/ui/select";
+
+const RANGES = [
+  { value: "1", label: "Last 24 hours" },
+  { value: "7", label: "Last 7 days" },
+  { value: "14", label: "Last 14 days" },
+  { value: "30", label: "Last 30 days" },
+];
 
 export default function UsagePage() {
   const [days, setDays] = useState(7);
@@ -31,17 +38,13 @@ export default function UsagePage() {
       title="AI usage"
       description="Calls, tokens and free-tier limits."
       actions={
-        <select
-          aria-label="Time range"
-          value={days}
-          onChange={(e) => setDays(Number(e.target.value))}
-          className={selectClass}
-        >
-          <option value={1}>Last 24 hours</option>
-          <option value={7}>Last 7 days</option>
-          <option value={14}>Last 14 days</option>
-          <option value={30}>Last 30 days</option>
-        </select>
+        <Select
+          ariaLabel="Time range"
+          className="w-40"
+          value={String(days)}
+          options={RANGES}
+          onValueChange={(v) => setDays(Number(v))}
+        />
       }
     >
       {isLoading && <p className="text-sm text-muted-foreground">Loading usage data...</p>}

@@ -87,7 +87,7 @@ export default function ChatPage() {
     <PageShell
       title="Insight"
       description="Ask about your tasks. Answers link to the tasks they use."
-      width="narrow"
+
       className="h-full min-h-[24rem]"
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card shadow-card">

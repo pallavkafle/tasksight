@@ -19,7 +19,7 @@ import { NoWorkspace } from "@/components/no-workspace";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-const LIST_LIMIT = 5;
+const LIST_LIMIT = 8;
 
 function browserTimeZone(): string {
   try {
@@ -43,6 +43,39 @@ function greeting(): string {
   if (hour < 12) return "morning";
   if (hour < 18) return "afternoon";
   return "evening";
+}
+
+const QUOTES = [
+  { text: "Lost time is never found again.", author: "Benjamin Franklin" },
+  { text: "You may delay, but time will not.", author: "Benjamin Franklin" },
+  { text: "While we are postponing, life speeds by.", author: "Seneca" },
+  { text: "Plans are nothing; planning is everything.", author: "Dwight D. Eisenhower" },
+  { text: "Start where you are. Use what you have. Do what you can.", author: "Arthur Ashe" },
+  { text: "The sun's rays do not burn until brought to a focus.", author: "Alexander Graham Bell" },
+  { text: "A journey of a thousand miles begins with a single step.", author: "Lao Tzu" },
+  {
+    text: "Time is the scarcest resource, and unless it is managed, nothing else can be managed.",
+    author: "Peter Drucker",
+  },
+];
+
+// One quote per calendar day.
+function todaysQuote() {
+  const now = new Date();
+  const dayOfYear = Math.floor(
+    (now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86_400_000,
+  );
+  return QUOTES[dayOfYear % QUOTES.length];
+}
+
+function DailyQuote() {
+  const quote = todaysQuote();
+  if (!quote) return null;
+  return (
+    <span>
+      <span className="italic">&ldquo;{quote.text}&rdquo;</span> &mdash; {quote.author}
+    </span>
+  );
 }
 
 function daysUntil(task: Task): number | null {
@@ -77,7 +110,7 @@ function TaskListCard({
           </CardAction>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="min-h-0 flex-1 overflow-y-auto">
         {shown.length === 0 ? (
           <p className="py-4 text-center text-xs text-muted-foreground">{empty}</p>
         ) : (
@@ -99,7 +132,7 @@ export default function DashboardPage() {
 }
 
 function Dashboard({ workspaceId }: { workspaceId: string }) {
-  const { user, workspaces } = useAuth();
+  const { user } = useAuth();
   const { role } = useWorkspaceDetail();
   const canWrite = role === "owner" || role === "member";
 
@@ -143,7 +176,6 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
   }).length;
   const inProgress = open.filter((t) => t.status === "in_progress");
 
-  const workspaceName = workspaces.find((w) => w.id === workspaceId)?.name;
   const rawName = user?.name.split(" ")[0] ?? "";
   const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
   const chartData = (stats.data?.completedByDay ?? []).map((d) => ({
@@ -156,7 +188,8 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
   return (
     <PageShell
       title={`Good ${greeting()}${firstName ? `, ${firstName}` : ""}`}
-      description={workspaceName}
+      className="lg:h-full lg:min-h-[34rem]"
+      description={<DailyQuote />}
       actions={
         canWrite && (
           <Button onClick={() => openTask(null)}>
@@ -202,7 +235,7 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
         <>
           <DashboardStats stats={stats.data} overdue={overdue.length} dueThisWeek={dueThisWeek} />
 
-          <div className="grid gap-3 lg:grid-cols-3">
+          <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-3 lg:grid-rows-1">
             <TaskListCard
               title="Overdue"
               tasks={overdue}
