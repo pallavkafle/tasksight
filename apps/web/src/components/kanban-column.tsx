@@ -28,20 +28,21 @@ export function KanbanColumn({
   });
 
   return (
-    <div className="flex h-full w-[300px] shrink-0 flex-col rounded-xl bg-muted/50">
-      <div className="flex items-center justify-between p-4 pb-2">
-        <h3 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">
-          {title}
-        </h3>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+    <section
+      aria-label={title}
+      className="flex min-h-0 min-w-[260px] flex-1 flex-col rounded-xl bg-muted/60"
+    >
+      <div className="flex items-center justify-between px-4 pt-4 pb-3">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <span className="rounded-full bg-background px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
           {tasks.length}
         </span>
       </div>
 
       <div
         ref={setNodeRef}
-        className={`flex flex-1 flex-col gap-3 overflow-y-auto p-3 pt-0 transition-colors ${
-          isOver ? "bg-primary/5 rounded-b-xl" : ""
+        className={`flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-3 transition-colors ${
+          isOver ? "rounded-b-xl bg-primary/5" : ""
         }`}
       >
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
@@ -57,11 +58,11 @@ export function KanbanColumn({
         </SortableContext>
 
         {tasks.length === 0 && (
-          <div className="flex h-24 items-center justify-center rounded-xl border-2 border-dashed text-sm text-muted-foreground">
+          <div className="flex h-24 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
             {disabled ? "No tasks" : "Drop tasks here"}
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

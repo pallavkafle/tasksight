@@ -25,13 +25,14 @@ import {
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { BoardFilters } from "@/components/board-filters";
 import { KanbanColumn } from "@/components/kanban-column";
+import { PageShell } from "@/components/page-shell";
 import { TaskDialog } from "@/components/task-dialog";
 import { NoWorkspace } from "@/components/no-workspace";
 import { Button } from "@/components/ui/button";
 
 const COLUMNS: { id: TaskStatus; title: string }[] = [
-  { id: "todo", title: "To Do" },
-  { id: "in_progress", title: "In Progress" },
+  { id: "todo", title: "To do" },
+  { id: "in_progress", title: "In progress" },
   { id: "done", title: "Done" },
 ];
 
@@ -39,7 +40,7 @@ export default function KanbanPage() {
   const { workspaceId } = useAuth();
   if (!workspaceId) return <NoWorkspace />;
   return (
-    <Suspense fallback={<div className="p-8 text-muted-foreground">Loading board...</div>}>
+    <Suspense fallback={<p className="text-muted-foreground">Loading board...</p>}>
       <Board key={workspaceId} workspaceId={workspaceId} />
     </Suspense>
   );
@@ -148,62 +149,59 @@ function Board({ workspaceId }: { workspaceId: string }) {
   const tasks = data?.items ?? [];
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Project Board</h1>
-          {role === "viewer" && (
-            <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">
-              You have view-only access to this workspace.
-            </p>
-          )}
-        </div>
-        {canWrite && (
+    <PageShell
+      title="Board"
+      description={role === "viewer" ? "You have view-only access to this workspace." : undefined}
+      className="h-full min-h-[28rem]"
+      actions={
+        canWrite && (
           <Button onClick={openCreate}>
-            <Plus /> New Task
+            <Plus /> New task
           </Button>
+        )
+      }
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <BoardFilters value={filters} onChange={setFilters} members={members} />
+
+        {moveError && (
+          <p role="alert" className="text-sm text-destructive">
+            {moveError}
+          </p>
+        )}
+
+        {data?.truncated && (
+          <p className="text-sm text-muted-foreground">
+            Showing the first {MAX_TASKS} tasks. Use the filters to narrow the list.
+          </p>
+        )}
+
+        {isLoading && <p className="text-muted-foreground">Loading tasks...</p>}
+
+        {error && !isLoading && (
+          <p role="alert" className="text-destructive">
+            Could not load tasks. {error instanceof ApiError ? error.message : ""}
+          </p>
+        )}
+
+        {!isLoading && !error && (
+          <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+            <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-1">
+              {COLUMNS.map((col) => (
+                <KanbanColumn
+                  key={col.id}
+                  id={col.id}
+                  title={col.title}
+                  tasks={tasks.filter((t) => t.status === col.id)}
+                  disabled={!canWrite}
+                  onOpenTask={openEdit}
+                  memberNames={memberNames}
+                />
+              ))}
+            </div>
+          </DndContext>
         )}
       </div>
-
-      <BoardFilters value={filters} onChange={setFilters} members={members} />
-
-      {moveError && (
-        <p role="alert" className="mb-4 text-sm text-destructive">
-          {moveError}
-        </p>
-      )}
-
-      {data?.truncated && (
-        <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">
-          Showing the first {MAX_TASKS} tasks. Use the filters to narrow the list.
-        </p>
-      )}
-
-      {isLoading && <p className="text-muted-foreground">Loading tasks...</p>}
-
-      {error && !isLoading && (
-        <p role="alert" className="text-destructive">
-          Could not load tasks. {error instanceof ApiError ? error.message : ""}
-        </p>
-      )}
-
-      {!isLoading && !error && (
-        <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-          <div className="flex h-full flex-1 items-start gap-6 overflow-x-auto pb-4">
-            {COLUMNS.map((col) => (
-              <KanbanColumn
-                key={col.id}
-                id={col.id}
-                title={col.title}
-                tasks={tasks.filter((t) => t.status === col.id)}
-                disabled={!canWrite}
-                onOpenTask={openEdit}
-                memberNames={memberNames}
-              />
-            ))}
-          </div>
-        </DndContext>
-      )}
 
       <TaskDialog
         open={dialogOpen}
@@ -211,6 +209,6 @@ function Board({ workspaceId }: { workspaceId: string }) {
         task={dialogTask}
         readOnly={!canWrite}
       />
-    </div>
+    </PageShell>
   );
 }
