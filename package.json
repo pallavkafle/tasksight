@@ -1,6 +1,7 @@
 {
   "name": "tasksight",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@12.18.0",
   "engines": {
     "node": ">=22"

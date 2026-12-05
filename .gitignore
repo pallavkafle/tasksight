@@ -10,3 +10,8 @@ coverage
 evals/fixtures/live/
 .DS_Store
 .vscode/
+
+# Local working notes (not published)
+docs/memory.md
+docs/rule.md
+docs/task.md

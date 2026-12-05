@@ -114,7 +114,6 @@ function TaskForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Agent state
   const [proposal, setProposal] = useState<AgentProposalResponse | null>(null);
   const [agentError, setAgentError] = useState<string | null>(null);
   const [approvalMessage, setApprovalMessage] = useState<string | null>(null);

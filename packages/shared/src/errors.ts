@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Error codes used by every API response. Keep in sync with docs/architecture.md section 4.
+// Error codes used by every API response. Keep in sync with the API contract in docs/architecture.md (section 5).
 export const ERROR_CODES = [
   "VALIDATION_ERROR",
   "PAYLOAD_TOO_LARGE",

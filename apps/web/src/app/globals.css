@@ -39,7 +39,7 @@
   --secondary: #bac6d3;
   --secondary-foreground: var(--text);
 
-  /* Muted is a SURFACE, muted-foreground is TEXT (W-12) */
+  /* Muted is a surface; muted-foreground is the text color used on it */
   --muted: #bac6d3;
   --muted-foreground: var(--muted-text);
 

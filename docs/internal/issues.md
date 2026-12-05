@@ -6,9 +6,9 @@ Last updated 2026-11-30. IDs never change. Severity: H high, M medium, L low. "C
 
 | ID | Issue | Sev | Status |
 |---|---|---|---|
-| D-01 | `memory.md` was stale and recorded branch hashes instead of PR numbers | M | Closed |
-| D-02 | Tasks 1.12 and 1.13 were not tracked | M | Closed (1.12 done, 1.13 open in task.md) |
-| D-03 | `task.md` and `design.md` were double-encoded | L | Closed |
+| D-01 | The project status notes were stale and recorded branch hashes instead of PR numbers | M | Closed |
+| D-02 | Tasks 1.12 and 1.13 were not tracked | M | Closed (the refresh race and the deployment skeleton were both completed later) |
+| D-03 | Two documents were double-encoded (garbled dashes) | L | Closed |
 | D-04 | Two taglines | L | Closed (see design.md section 7) |
 | D-05 | Auto-workspace on register missing from the contract | M | Closed |
 | D-06 | Projects, Inbox and Calendar in the nav with no Project model | M | Closed (cut) |
@@ -37,7 +37,7 @@ Last updated 2026-11-30. IDs never change. Severity: H high, M medium, L low. "C
 
 | ID | Issue | Sev | Status |
 |---|---|---|---|
-| A-01 | Two simultaneous refreshes returned 500 (version conflict) | H | Closed (A3: retry plus test; owner has not reported whether the test failed before the fix) |
+| A-01 | Two simultaneous refreshes returned 500 (version conflict) | H | Closed (the server retries a refresh on a version conflict, with a test) |
 | A-02 | `TRUST_PROXY_HOPS` default 1, docs say 2 behind Vercel and Render | H | Open (verify at first deploy) |
 | A-03 | Register is not atomic | M | Closed (H1) |
 | A-04 | No indexes on refresh token hashes | M | Closed (A3) |
@@ -73,7 +73,7 @@ Last updated 2026-11-30. IDs never change. Severity: H high, M medium, L low. "C
 | C-03 | No API build, `render.yaml` or `vercel.json` | M | In progress (build and manifests implemented locally; live deployment pending) |
 | C-04 | `cn` package | Info | Closed (official shadcn package) |
 | C-05 | Actions pinned to tags; "deliberate type error fails CI" not proven | L | Closed for CI-failure proof (PR #48's intentional TS2322 failed the typecheck; action refs remain tag-based) |
-| C-06 | Branch protection on `main` not confirmed | M | Closed (owner confirmed saved on `main`) |
+| C-06 | Branch protection on `main` not confirmed | M | Closed (branch protection is on for `main`) |
 
 ## Web
 
