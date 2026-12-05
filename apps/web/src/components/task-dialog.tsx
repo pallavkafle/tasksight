@@ -38,6 +38,7 @@ import { SubtaskEditor } from "@/components/subtask-editor";
 import { SubtaskSuggestions } from "@/components/subtask-suggestions";
 import { DiffView } from "@/components/agent-diff-view";
 import { Bot } from "lucide-react";
+import { selectClass as baseSelectClass } from "@/components/ui/select-class";
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "To do",
@@ -51,8 +52,7 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
   high: "High",
 };
 
-const selectClass =
-  "h-8 w-full rounded-lg border border-input bg-card px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
+const selectClass = `${baseSelectClass} w-full`;
 
 type TaskDialogInitialValues = {
   title?: string;

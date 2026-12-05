@@ -7,6 +7,7 @@ import { aiUsageResponseSchema } from "@tasksight/shared";
 import { AiUsageDashboard } from "@/components/ai-usage-dashboard";
 import { Button } from "@/components/ui/button";
 import { Activity } from "lucide-react";
+import { selectClass } from "@/components/ui/select-class";
 
 export default function UsagePage() {
   const [days, setDays] = useState(7);
@@ -35,7 +36,7 @@ export default function UsagePage() {
         <select
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
-          className="h-9 rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={selectClass}
         >
           <option value={1}>Last 24 hours</option>
           <option value={7}>Last 7 days</option>

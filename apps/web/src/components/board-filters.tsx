@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EMPTY_FILTERS, type TaskFilters } from "@/lib/tasks-api";
 
-const selectClass =
-  "h-8 rounded-lg border border-input bg-card px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+import { selectClass } from "@/components/ui/select-class";
 
 interface BoardFiltersProps {
   value: TaskFilters;
@@ -29,7 +28,7 @@ export function BoardFilters({ value, onChange, members }: BoardFiltersProps) {
   const active = Boolean(value.priority || value.assigneeId || value.label);
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <select
         aria-label="Filter by priority"
         className={selectClass}
@@ -53,7 +52,7 @@ export function BoardFilters({ value, onChange, members }: BoardFiltersProps) {
         value={value.assigneeId}
         onChange={(e) => onChange({ ...value, assigneeId: e.target.value })}
       >
-        <option value="">Anyone</option>
+        <option value="">All assignees</option>
         {members.map((m) => (
           <option key={m.userId} value={m.userId}>
             {m.name}
@@ -64,7 +63,7 @@ export function BoardFilters({ value, onChange, members }: BoardFiltersProps) {
       <Input
         aria-label="Filter by label"
         placeholder="Label"
-        className="w-36"
+        className="w-40"
         value={labelText}
         onChange={(e) => setLabelText(e.target.value)}
       />

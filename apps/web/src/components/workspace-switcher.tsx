@@ -1,6 +1,8 @@
 "use client";
 
+import { cn } from "cn";
 import { useAuth } from "@/lib/auth-context";
+import { selectClass } from "@/components/ui/select-class";
 
 export function WorkspaceSwitcher({ className }: { className?: string }) {
   const { workspaces, workspaceId, selectWorkspace } = useAuth();
@@ -16,7 +18,7 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
         id="workspace-switcher"
         value={workspaceId ?? ""}
         onChange={(e) => selectWorkspace(e.target.value)}
-        className="h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={cn(selectClass, "h-10 w-full min-w-0 border-transparent font-medium")}
       >
         {workspaces.map((w) => (
           <option key={w.id} value={w.id}>

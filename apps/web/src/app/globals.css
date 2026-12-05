@@ -4,71 +4,85 @@
 
 @custom-variant dark (&:is(.dark *));
 
-:root,
-.dark {
+/* Light is the default theme. Dark is a teal-tinted derivative. */
+:root {
+  color-scheme: light;
+
   /* TaskSight brand tokens */
-  --bg: #07100d;
-  --surface: rgba(255, 255, 255, 0.04);
-  --border: rgba(255, 255, 255, 0.1);
-  --text: #e8f0ec;
-  --muted-text: #94a3a0;
-  --brand: #10b981;
-  --brand-2: #14b8a6;
-  --danger: #ef4444;
+  --bg: #e8ecef;
+  --surface: #f4f6f8;
+  --border: #cbd5e1;
+  --text: #0e1b1f;
+  --muted-text: #55656f;
+  --brand: #0f5560;
+  --brand-2: #1b7c8a;
+  --danger: #b42318;
 
-  /* shadcn tokens, mapped correctly */
+  /* Coral = needs attention (overdue, unread). Never a text colour on light surfaces. */
+  --coral: #ff6a4d;
+  --coral-foreground: #0e1b1f;
+  --coral-ink: #b93815;
+
+  /* Sidebar */
+  --sidebar: #0f5560;
+  --sidebar-foreground: #e8f1f2;
+
+  /* shadcn tokens */
   --background: var(--bg);
   --foreground: var(--text);
-  --card: #0f1a16;
+  --card: #f4f6f8;
   --card-foreground: var(--text);
-  --popover: #0f1a16;
-  --popover-foreground: var(--text);
-  --primary: var(--brand);
-  --primary-foreground: #07100d;
-  --secondary: rgba(255, 255, 255, 0.06);
-  --secondary-foreground: var(--text);
-
-  /* Fix W-12: Muted is a background, Muted-Foreground is text */
-  --muted: rgba(255, 255, 255, 0.06);
-  --muted-foreground: var(--muted-text);
-
-  --accent: rgba(16, 185, 129, 0.15);
-  --accent-foreground: var(--text);
-  --destructive: var(--danger);
-  --destructive-foreground: #ffffff;
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: var(--brand);
-  --radius: 0.75rem;
-}
-
-.light {
-  --bg: #f6f7f6;
-  --surface: #ffffff;
-  --border: #e4e7e5;
-  --text: #0b1a15;
-  --muted-text: #5a6b66;
-  --brand: #059669;
-  --brand-2: #0d9488;
-  --danger: #dc2626;
-
-  --background: var(--bg);
-  --foreground: var(--text);
-  --card: #ffffff;
-  --card-foreground: var(--text);
-  --popover: #ffffff;
+  --popover: #f9fafb;
   --popover-foreground: var(--text);
   --primary: var(--brand);
   --primary-foreground: #ffffff;
-  --secondary: #f0f2f1;
+  --secondary: #dce3e8;
   --secondary-foreground: var(--text);
-  --muted: #f0f2f1;
+
+  /* Muted is a SURFACE, muted-foreground is TEXT (W-12) */
+  --muted: #dce3e8;
   --muted-foreground: var(--muted-text);
-  --accent: rgba(5, 150, 105, 0.1);
+
+  --accent: rgba(15, 85, 96, 0.08);
   --accent-foreground: var(--text);
   --destructive: var(--danger);
   --destructive-foreground: #ffffff;
-  --input: #d4d8d6;
+  --input: #76858f;
   --ring: var(--brand);
+  --radius: 0.75rem;
+
+  --scrollbar-thumb: rgba(14, 27, 31, 0.28);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --bg: #0a1619;
+  --surface: rgba(255, 255, 255, 0.04);
+  --border: rgba(255, 255, 255, 0.12);
+  --text: #e6eef0;
+  --muted-text: #9aaeb3;
+  --brand: #4db6c4;
+  --brand-2: #7fd0da;
+  --danger: #f0614f;
+
+  --coral: #ff7d63;
+  --coral-foreground: #1a0a06;
+  --coral-ink: #ff8f78;
+
+  --sidebar: #0b3a41;
+  --sidebar-foreground: #e8f1f2;
+
+  --card: #10262b;
+  --popover: #10262b;
+  --primary-foreground: #06181c;
+  --secondary: rgba(255, 255, 255, 0.07);
+  --muted: rgba(255, 255, 255, 0.07);
+  --accent: rgba(77, 182, 196, 0.14);
+  --destructive-foreground: #ffffff;
+  --input: rgba(255, 255, 255, 0.18);
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.22);
 }
 
 @theme inline {
@@ -79,6 +93,11 @@
   --color-brand: var(--brand);
   --color-brand-2: var(--brand-2);
   --color-danger: var(--danger);
+  --color-coral: var(--coral);
+  --color-coral-foreground: var(--coral-foreground);
+  --color-coral-ink: var(--coral-ink);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -111,12 +130,25 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
   html {
     @apply font-sans;
   }
   body {
-    @apply bg-background text-foreground;
-    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+@layer components {
+  .select-field {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2355656f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 1rem;
+  }
+  .dark .select-field {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239aaeb3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 }
