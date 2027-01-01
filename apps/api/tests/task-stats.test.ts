@@ -3,6 +3,7 @@ import request from "supertest";
 import type { Express } from "express";
 import mongoose from "mongoose";
 import { createApp } from "../src/app";
+import { addMember } from "./helpers/members";
 import { Task } from "../src/models/Task";
 import { getTaskStats } from "../src/modules/tasks/stats";
 
@@ -152,11 +153,7 @@ describe("GET /workspaces/:id/tasks/stats", () => {
   it("lets a viewer read the stats", async () => {
     const owner = await ownerAndWs();
     const viewer = await makeUser();
-    await request(app)
-      .post(`/workspaces/${owner.wsId}/members`)
-      .set("Authorization", `Bearer ${owner.token}`)
-      .send({ email: viewer.email, role: "viewer" })
-      .expect(204);
+    await addMember(owner.wsId, viewer.email, "viewer");
     const res = await getStats(viewer.token, owner.wsId);
     expect(res.status).toBe(200);
   });

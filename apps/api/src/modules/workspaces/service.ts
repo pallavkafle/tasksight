@@ -1,5 +1,5 @@
 import mongoose, { type ClientSession } from "mongoose";
-import type { AddMemberInput, CreateWorkspaceInput, WorkspaceRole } from "@tasksight/shared";
+import type { CreateWorkspaceInput, WorkspaceRole } from "@tasksight/shared";
 import { withWorkspaceLock } from "../../db/workspaceLock";
 import { AppError } from "../../errors/AppError";
 import { Workspace, type WorkspaceDoc } from "../../models/Workspace";
@@ -116,22 +116,6 @@ async function revokeInvitesOf(
     { $set: { revokedAt: new Date() } },
     { session },
   );
-}
-
-export async function addMember(
-  workspaceId: string,
-  actorId: string,
-  input: AddMemberInput,
-): Promise<void> {
-  await withWorkspaceLock(workspaceId, async (session) => {
-    await assertOwner(workspaceId, actorId, session);
-    const targetUser = await User.findOne({ email: input.email }).session(session);
-    if (!targetUser) throw new AppError("NOT_FOUND", "No user with that email");
-    const userId = targetUser.id;
-    const existing = await WorkspaceMember.findOne({ workspaceId, userId }).session(session);
-    if (existing) throw new AppError("CONFLICT", "User is already a member of this workspace");
-    await WorkspaceMember.create([{ workspaceId, userId, role: input.role }], { session });
-  });
 }
 
 export async function changeRole(

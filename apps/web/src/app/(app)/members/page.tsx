@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   WORKSPACE_ROLES,
-  addMemberSchema,
   createWorkspaceSchema,
   workspaceRoleSchema,
   type WorkspaceRole,
@@ -12,6 +11,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
+import { InviteLinks } from "@/components/invite-links";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,9 +36,6 @@ export default function MembersPage() {
 
   const [newName, setNewName] = useState("");
   const [newNameError, setNewNameError] = useState<string | null>(null);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<WorkspaceRole>("member");
-  const [inviteError, setInviteError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
@@ -56,20 +53,6 @@ export default function MembersPage() {
     onError: (err) => setNewNameError(errorMessage(err, "Could not create the workspace")),
   });
 
-  const inviteMutation = useMutation({
-    mutationFn: (input: { email: string; role: WorkspaceRole }) =>
-      fetchApi(`/workspaces/${workspaceId}/members`, {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId] });
-      setInviteEmail("");
-      setInviteError(null);
-    },
-    onError: (err) => setInviteError(errorMessage(err, "Failed to invite member")),
-  });
-
   const roleMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: WorkspaceRole }) =>
       fetchApi(`/workspaces/${workspaceId}/members/${userId}`, {
@@ -79,6 +62,7 @@ export default function MembersPage() {
     onSuccess: () => {
       setActionError(null);
       queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId] });
+      queryClient.invalidateQueries({ queryKey: ["invites", workspaceId] });
     },
     onError: (err) => setActionError(errorMessage(err, "Could not change the role")),
   });
@@ -91,6 +75,7 @@ export default function MembersPage() {
       setConfirmingId(null);
       queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId] });
       queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
+      queryClient.invalidateQueries({ queryKey: ["invites", workspaceId] });
     },
     onError: (err) => setActionError(errorMessage(err, "Could not remove the member")),
   });
@@ -114,17 +99,6 @@ export default function MembersPage() {
     }
     setNewNameError(null);
     createMutation.mutate(parsed.data.name);
-  }
-
-  function handleInvite(e: React.FormEvent) {
-    e.preventDefault();
-    const parsed = addMemberSchema.safeParse({ email: inviteEmail, role: inviteRole });
-    if (!parsed.success) {
-      setInviteError(parsed.error.issues[0]?.message ?? "Invalid input");
-      return;
-    }
-    setInviteError(null);
-    inviteMutation.mutate(parsed.data);
   }
 
   const isOwner = role === "owner";
@@ -263,44 +237,7 @@ export default function MembersPage() {
         </Card>
       )}
 
-      {workspaceId && isOwner && (
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Invite a teammate</CardTitle>
-            <CardDescription>They need an existing TaskSight account.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleInvite} className="flex flex-col gap-2 sm:flex-row" noValidate>
-              <Input
-                placeholder="colleague@example.com"
-                type="email"
-                aria-label="Email to invite"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                aria-invalid={Boolean(inviteError)}
-              />
-              <Select
-                ariaLabel="Role for the invited person"
-                className="sm:w-32"
-                value={inviteRole}
-                options={ROLE_OPTIONS}
-                onValueChange={(v) => {
-                  const r = workspaceRoleSchema.safeParse(v);
-                  if (r.success) setInviteRole(r.data);
-                }}
-              />
-              <Button type="submit" disabled={inviteMutation.isPending}>
-                {inviteMutation.isPending ? "Sending..." : "Invite"}
-              </Button>
-            </form>
-            {inviteError && (
-              <p role="alert" className="mt-2 text-sm text-destructive">
-                {inviteError}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      {workspaceId && isOwner && <InviteLinks key={workspaceId} workspaceId={workspaceId} />}
 
       <Card size="sm">
         <CardHeader>

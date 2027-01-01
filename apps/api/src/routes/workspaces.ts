@@ -1,9 +1,7 @@
 import { Router } from "express";
 import {
-  addMemberSchema,
   createWorkspaceSchema,
   updateMemberRoleSchema,
-  type AddMemberInput,
   type CreateWorkspaceInput,
   type UpdateMemberRoleInput,
 } from "@tasksight/shared";
@@ -37,21 +35,6 @@ workspaceRouter.get(
   async (req, res) => {
     const detail = await service.getDetail(param(req, "workspaceId"));
     res.status(200).json(detail);
-  },
-);
-
-workspaceRouter.post(
-  "/workspaces/:workspaceId/members",
-  requireAuth,
-  requireRole("owner"),
-  validateBody(addMemberSchema),
-  async (req, res) => {
-    await service.addMember(
-      param(req, "workspaceId"),
-      req.user!.id,
-      req.valid?.body as AddMemberInput,
-    );
-    res.status(204).end();
   },
 );
 

@@ -24,12 +24,6 @@ export const createWorkspaceSchema = z.object({
 });
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>;
 
-export const addMemberSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email()),
-  role: workspaceRoleSchema,
-});
-export type AddMemberInput = z.infer<typeof addMemberSchema>;
-
 export const updateMemberRoleSchema = z.object({
   role: workspaceRoleSchema,
 });

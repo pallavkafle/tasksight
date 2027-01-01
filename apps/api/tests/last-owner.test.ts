@@ -111,9 +111,6 @@ describe("membership changes are all or nothing", () => {
     await expect(
       workspaces.changeRole(workspaceId, demoted.id, demoted.id, "owner"),
     ).rejects.toMatchObject(refused);
-    await expect(
-      workspaces.addMember(workspaceId, demoted.id, { email: "x@test.local", role: "owner" }),
-    ).rejects.toMatchObject(refused);
     expect(await countOwners(workspaceId)).toBe(2);
   });
 
