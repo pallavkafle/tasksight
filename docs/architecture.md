@@ -119,7 +119,7 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 - **User shape:** `{ id, name, email }`. A Mongoose `toJSON` transform maps `_id` to `id` and drops `passwordHash` and `refreshTokens`.
 - **Workspace shape:** `{ id, name, ownerId }`. `ownerId` is the User id string. `toJSON` maps `_id` → `id`.
 - **Workspace member shape:** `{ userId, role, name, email }`. `role` ∈ `owner | member | viewer`. `name` and `email` are joined from User.
-- **Roles:** `owner > member > viewer`. `requireRole(min)` allows `role >= min`. The last owner cannot demote themselves or leave (returns `FORBIDDEN`).
+- **Roles:** `owner > member > viewer`. `requireRole(min)` allows `role >= min`. The last owner cannot demote themselves or leave (returns `FORBIDDEN`). Membership changes in one workspace run one at a time in a transaction (`db/workspaceLock.ts`), so two owners who leave at the same moment cannot leave it without an owner.
 - **Task shape:** `{ id, workspaceId, title, description, status, priority, dueDate, labels[], assigneeId, subtasks[], createdBy, version, embeddingStatus, completedAt, createdAt, updatedAt }`. `status` ∈ `todo | in_progress | done`; `priority` ∈ `low | medium | high`; `dueDate` and `assigneeId` nullable; `subtasks` capped at 30. Every successful task PATCH increments `version` atomically. `completedAt` is an ISO string or null. It is set when a task is created as `done` or moves to `done`, cleared when it leaves `done`, and stays null for tasks that were already done before the field existed.
 - **Task pagination:** cursor is base64url JSON `{v, i}` where `v` is the sort value (createdAt or dueDate with null-sentinel) and `i` is the `_id` tiebreak. Sort is 2-key (`sortVal`, `_id`) so pages never duplicate or skip. `null` dueDate sorts last in both directions.
 
@@ -133,7 +133,7 @@ Validation: a Zod middleware parses `params`, `query` and `body` and stores the 
 | Collection | Key fields |
 |---|---|
 | User | name, email (unique), passwordHash, refreshTokens[] (tokenHash, familyId, expiresAt, previousTokenHash, previousUsedAt) |
-| Workspace | name, ownerId |
+| Workspace | name, ownerId (who created it; permissions come from WorkspaceMember), membershipVersion |
 | WorkspaceMember | workspaceId, userId, role (`owner`, `member`, `viewer`) |
 | Task | workspaceId, title, description, status, priority, dueDate, labels[], assigneeId, subtasks[] (`{title, done}`, max 30), createdBy, version, embeddingStatus (`clean`, `dirty`), completedAt, timestamps |
 | RagChunk | workspaceId, sourceType, sourceId, text, embedding (768 floats), updatedAt |
@@ -191,7 +191,7 @@ evals/results/       offline baseline and latest live comparison table
 Live comparisons call real providers and are separate from offline replay, which is what pull requests run. Groq is used only by the eval runner and is never selected by the production `getLlm()`. The runner uses an isolated in-memory database and stops when a provider reports rate limiting or paid usage, so a comparison can be partial; the latest live report says which providers finished. Agent cases are graded by the final database state, including whether unrelated tasks changed. Replay metrics describe recorded fixtures, not live model or vector-search quality. A model without a price is reported as unpriced, not as zero cost.
 
 ## 11. Testing approach
-- API tests use Vitest, Supertest and mongodb-memory-server, with the Mongo binary cached in CI.
+- API tests use Vitest, Supertest and mongodb-memory-server as a one-node replica set (transactions need one), with the Mongo binary cached in CI.
 - mongodb-memory-server cannot run `$vectorSearch`. Vector queries sit behind a repository interface; CI uses a fake, and real retrieval is tested locally against the dev Atlas cluster or `mongodb-atlas-local` (indexing lags by several seconds after seeding).
 
 ## 12. Deployment

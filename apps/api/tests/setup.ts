@@ -1,14 +1,15 @@
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { afterAll, afterEach, beforeAll } from "vitest";
 import { logger } from "../src/logger";
 
 logger.level = "silent";
 
-let mongod: MongoMemoryServer;
+// A replica set, because a standalone server cannot run transactions.
+let mongod: MongoMemoryReplSet;
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(mongod.getUri());
   mongoose.set("sanitizeFilter", true);
 });

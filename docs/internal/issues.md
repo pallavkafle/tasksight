@@ -47,8 +47,8 @@ Last updated 2026-11-30. IDs never change. Severity: H high, M medium, L low. "C
 | A-08 | Task `version` not atomic | M | Closed (atomic increment; concurrent PATCH test) |
 | A-09 | Assignee need not be a workspace member | M | Closed (unreviewed, #24) |
 | A-10 | Bad `userId` in `/members/:userId` returned 500 | M | Closed (unreviewed, #24) |
-| A-11 | `Workspace.ownerId` goes stale | L | Open |
-| A-12 | Last-owner check can be raced | L | Open |
+| A-11 | `Workspace.ownerId` goes stale | L | Closed (it records the creator only; documented in the model) |
+| A-12 | Last-owner check can be raced | L | Closed (membership changes run one at a time in a transaction, with race tests) |
 | A-13 | Task list sorts in memory | L | Open |
 | A-14 | Cast errors and oversized JSON return 500 | L | Closed (H1) |
 | A-15 | `/health` has no `no-store` | L | Closed (H1) |
