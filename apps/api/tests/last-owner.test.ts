@@ -1,4 +1,3 @@
-import { Types } from "mongoose";
 import request from "supertest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
@@ -6,22 +5,11 @@ import { Task } from "../src/models/Task";
 import { User } from "../src/models/User";
 import { Workspace } from "../src/models/Workspace";
 import { WorkspaceMember } from "../src/models/WorkspaceMember";
-import { signAccessToken } from "../src/modules/auth/tokens";
 import * as workspaces from "../src/modules/workspaces/service";
+import { makePerson, type Person } from "./helpers/people";
 
 const app = createApp();
 const ROUNDS = 20;
-
-interface Person {
-  id: string;
-  auth: string;
-}
-
-async function makePerson(): Promise<Person> {
-  const id = new Types.ObjectId();
-  await User.create({ _id: id, name: "Owner", email: `${id}@test.local`, passwordHash: "unused" });
-  return { id: String(id), auth: `Bearer ${await signAccessToken(String(id))}` };
-}
 
 async function makeWorkspace(owners: Person[]): Promise<string> {
   const workspace = await Workspace.create({ name: "Team", ownerId: owners[0]!.id });

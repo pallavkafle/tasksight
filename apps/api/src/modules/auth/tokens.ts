@@ -1,5 +1,4 @@
 import { SignJWT, jwtVerify } from "jose";
-import { createHash, randomBytes } from "node:crypto";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/AppError";
 
@@ -12,38 +11,27 @@ function accessSecret(): Uint8Array {
   return encoder.encode(env.JWT_ACCESS_SECRET);
 }
 
-export async function signAccessToken(userId: string): Promise<string> {
-  return new SignJWT({ sub: userId })
+export interface AccessTokenPayload {
+  userId: string;
+  sid: string;
+}
+
+/** `sid` ties the token to a session, so ending the session also ends the token. */
+export async function signAccessToken(userId: string, sid: string): Promise<string> {
+  return new SignJWT({ sub: userId, sid })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("15m")
     .sign(accessSecret());
 }
 
-export async function verifyAccessToken(token: string): Promise<string> {
+export async function verifyAccessToken(token: string): Promise<AccessTokenPayload> {
   try {
-    const { payload } = await jwtVerify(token, accessSecret());
+    const { payload } = await jwtVerify(token, accessSecret(), { algorithms: ["HS256"] });
     if (typeof payload.sub !== "string") throw new Error("missing sub");
-    return payload.sub;
+    if (typeof payload.sid !== "string") throw new Error("missing sid");
+    return { userId: payload.sub, sid: payload.sid };
   } catch {
     throw new AppError("UNAUTHORIZED", "Invalid or expired token");
   }
-}
-
-export interface RefreshTokenPair {
-  raw: string;
-  hash: string;
-  familyId: string;
-  expiresAt: Date;
-}
-
-export function hashRefreshToken(raw: string): string {
-  return createHash("sha256").update(raw).digest("hex");
-}
-
-export function generateRefreshToken(): RefreshTokenPair {
-  const raw = randomBytes(32).toString("hex");
-  const familyId = randomBytes(16).toString("hex");
-  const expiresAt = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
-  return { raw, hash: hashRefreshToken(raw), familyId, expiresAt };
 }

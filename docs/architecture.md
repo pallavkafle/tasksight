@@ -66,11 +66,11 @@ flowchart LR
 - AI responses are returned whole, not streamed. The web app shows a loading state while it waits.
 
 ## 4. Auth
-- **Access token:** 15 minutes, held in memory on the client, never in localStorage. `JWT_ACCESS_SECRET` must be at least 32 characters in production.
-- **Refresh token:** random 256-bit value stored as a sha256 hash with a family id, rotated on every refresh. The record keeps `previousTokenHash` and `previousUsedAt`. Lifetime comes from `REFRESH_TOKEN_TTL_DAYS` (default 14). Expired records are pruned on login, refresh, and logout; no more than 10 refresh-token records are retained per user.
+- **Access token:** 15 minutes, HS256 only, held in memory on the client, never in localStorage. It carries the session id (`sid`), and every request checks that the session still exists, so ending a session works at once. `JWT_ACCESS_SECRET` must be at least 32 characters in production.
+- **Sessions:** one `Session` record per signed-in device. The refresh cookie is `sid.secret`; only the SHA-256 hash of the secret is stored. A session ends after `REFRESH_TOKEN_TTL_DAYS` (default 14) without use and after `SESSION_MAX_DAYS` (default 90) in any case. A user keeps 10 sessions; signing in on another device ends the least recently used one. The record holds a short device name such as "Chrome on Windows", never the IP address or the full User-Agent. MongoDB deletes expired records.
 - **Cookie:** `refreshToken`, `HttpOnly`, `SameSite=Lax`, `Secure` in production, `Path=/api/auth`.
-- **Grace window:** `REFRESH_GRACE_SECONDS` (default 10). Only hashes are stored, so an old token cannot be re-issued. If the presented token is the previous one and was rotated within the window, rotate again in the same family and set a fresh cookie. Otherwise treat it as reuse: revoke the family and return 401. The window is measured between server-side rotation times, so a cold start that delays queued requests does not break it. Two requests that present the same cookie at the same instant can collide on the user document (a Mongoose version conflict). The server retries such a refresh up to 3 times, so the second request takes the grace-window path instead of failing with a 500.
-- **Passwords:** Argon2id via `@node-rs/argon2` with explicit parameters (`memoryCost` 19456 KiB, `timeCost` 2, `parallelism` 1). `node-argon2` defaults to 64 MiB per hash, too much for a 512 MB container. A semaphore caps concurrent hashes at 2. Refresh tokens are never hashed with Argon2.
+- **Refresh:** each refresh swaps the secret in one database write. The next secret is an HMAC of the old one, so tabs that send the same cookie together get the same new cookie. A secret that was replaced less than `REFRESH_GRACE_SECONDS` (default 10) ago gets the current cookie, which covers several tabs and lost replies. Any other old secret means the cookie was copied: the session ends for everyone who holds it.
+- **Passwords:** Argon2id via `@node-rs/argon2` with explicit parameters (`memoryCost` 19456 KiB, `timeCost` 2, `parallelism` 1). `node-argon2` defaults to 64 MiB per hash, too much for a 512 MB container. A semaphore caps concurrent hashes at 2. An unknown email goes through the same check, so the response time does not reveal which emails have accounts.
 - **Client refresh (single-flight):**
   - Trigger: a 401 with `code: "UNAUTHORIZED"` on a protected endpoint.
   - One refresh at a time; later 401s attach to the same promise.
@@ -89,7 +89,7 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 | `GET /health` | none | 200 `{status:"ok", uptime, version}`. `version` comes from `APP_VERSION` (default `"0.0.0"`). Exempt from rate limiting | n/a |
 | `POST /auth/register` | `{name, email, password}` (password 8 to 128 chars) | 201 `{accessToken, user:{id,name,email}}` plus refresh cookie. Also creates a personal workspace named "My Workspace" with the new user as owner | 400, 409 email exists, 429 |
 | `POST /auth/login` | `{email, password}` | 200 same body plus cookie | 401 invalid credentials, 429 |
-| `POST /auth/refresh` | cookie only | 200 `{accessToken, user}`, cookie rotated | 401 invalid, or reused outside the grace window |
+| `POST /auth/refresh` | cookie only | 200 `{accessToken, user}`, cookie rotated | 401 invalid, expired, or an old cookie used again |
 | `POST /auth/logout` | cookie | 204, cookie cleared | n/a |
 | `GET /auth/me` | `Authorization: Bearer` | 200 `{user}` | 401 |
 | `GET /workspaces` | `Authorization: Bearer` | 200 `{workspaces:[{id,name,ownerId}]}` | 401 |
@@ -120,7 +120,7 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 - **Error shape:** `{ error: { code, message, details? } }`, with `details` as `Array<{ path: string, message: string }>` or omitted.
 - **Codes:** `VALIDATION_ERROR` 400, `PAYLOAD_TOO_LARGE` 413, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `RATE_LIMITED` 429, `INTERNAL` 500.
 - **AI errors:** when a feature has no sample answer, a reached daily limit or a provider rate limit returns `RATE_LIMITED`, and any other AI failure returns `INTERNAL`. Messages are fixed, so provider details are never sent.
-- **User shape:** `{ id, name, email }`. A Mongoose `toJSON` transform maps `_id` to `id` and drops `passwordHash` and `refreshTokens`.
+- **User shape:** `{ id, name, email }`. A Mongoose `toJSON` transform maps `_id` to `id` and drops `passwordHash`.
 - **Workspace shape:** `{ id, name, ownerId }`. `ownerId` is the User id string. `toJSON` maps `_id` → `id`.
 - **Workspace member shape:** `{ userId, role, name, email }`. `role` ∈ `owner | member | viewer`. `name` and `email` are joined from User.
 - **Invites:** a link works once, for 7 days, and never grants `owner`. Only the SHA-256 hash of the 256-bit token is stored, and the token is sent in request bodies because URLs are logged. Unknown, used, expired and revoked links get the same answer. Accepting uses the link and creates the membership in one transaction. When an owner is demoted or removed, their open links are revoked.
@@ -137,7 +137,8 @@ Validation: a Zod middleware parses `params`, `query` and `body` and stores the 
 
 | Collection | Key fields |
 |---|---|
-| User | name, email (unique), passwordHash, refreshTokens[] (tokenHash, familyId, expiresAt, previousTokenHash, previousUsedAt) |
+| User | name, email (unique), passwordHash. Records from v1 may still hold an unused refreshTokens[] |
+| Session | sid (unique), userId, currentHash, recent[] (hash, usedAt; last 5), device, createdAt, lastUsedAt, expiresAt (deleted automatically), maxExpiresAt |
 | Workspace | name, ownerId (who created it; permissions come from WorkspaceMember), membershipVersion |
 | WorkspaceMember | workspaceId, userId, role (`owner`, `member`, `viewer`) |
 | WorkspaceInvite | workspaceId, tokenHash (unique), role, label, createdBy, expiresAt, usedBy, usedAt, revokedAt. Deleted 30 days after expiry |
@@ -146,7 +147,7 @@ Validation: a Zod middleware parses `params`, `query` and `body` and stores the 
 | AgentProposal | workspaceId, createdBy, actions[], targetVersions, expiresAt, idempotencyKey, status, snapshot |
 | AiLog | userId, workspaceId, feature, model, tokensIn, tokensOut, latencyMs, estCost (null when the model has no price), success, cacheHit, fromSample, errorCode. Never stores prompt or response text. workspaceId is nullable |
 
-Indexes: `{workspaceId, status}`, `{workspaceId, dueDate}`, `{workspaceId, completedAt}`, `User.refreshTokens.tokenHash`, `User.refreshTokens.previousTokenHash`, and one vector index on `RagChunk.embedding` with `workspaceId` and `sourceType` as filter fields. MongoDB has no row-level security, so isolation is enforced in code and inside every `$vectorSearch` filter. Subtasks are embedded and capped to avoid unbounded arrays and `$lookup`.
+Indexes: `{workspaceId, status}`, `{workspaceId, dueDate}`, `{workspaceId, completedAt}`, `Session.sid`, `Session.{userId, lastUsedAt}`, and one vector index on `RagChunk.embedding` with `workspaceId` and `sourceType` as filter fields. MongoDB has no row-level security, so isolation is enforced in code and inside every `$vectorSearch` filter. Subtasks are embedded and capped to avoid unbounded arrays and `$lookup`.
 
 Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second, 500 connections, and at most 3 search and vector indexes combined. A 768-float vector is 3,072 bytes.
 
