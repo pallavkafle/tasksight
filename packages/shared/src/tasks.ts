@@ -121,6 +121,8 @@ const countSchema = z.number().int().nonnegative();
 export const taskStatsResponseSchema = z.object({
   counts: z.object({ todo: countSchema, in_progress: countSchema, done: countSchema }),
   total: countSchema,
+  overdue: countSchema,
+  dueThisWeek: countSchema,
   completedByDay: z.array(z.object({ date: z.string(), count: countSchema })),
   completedLast7Days: countSchema,
 });
