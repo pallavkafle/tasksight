@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import type {
   AuthResponse,
   LoginInput,
@@ -6,10 +7,8 @@ import type {
 } from "@tasksight/shared";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/AppError";
-import { logger } from "../../logger";
 import { User, type UserDoc } from "../../models/User";
-import { Workspace } from "../../models/Workspace";
-import { WorkspaceMember } from "../../models/WorkspaceMember";
+import { createWithOwner } from "../workspaces/service";
 import { hashPassword, verifyPassword } from "./argon";
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from "./tokens";
 
@@ -42,20 +41,6 @@ function activeRefreshTokens(tokens: UserDoc["refreshTokens"], now: Date) {
     .slice(-MAX_REFRESH_TOKENS);
 }
 
-async function rollbackRegistration(userId: string): Promise<void> {
-  const results = await Promise.allSettled([
-    WorkspaceMember.deleteMany({ userId }),
-    Workspace.deleteMany({ ownerId: userId }),
-    User.deleteOne({ _id: userId }),
-  ]);
-
-  for (const result of results) {
-    if (result.status === "rejected") {
-      logger.error({ err: result.reason, userId }, "Failed to roll back registration");
-    }
-  }
-}
-
 export async function register(input: RegisterInput): Promise<AuthResult> {
   const existing = await User.findOne({ email: input.email });
   if (existing) throw new AppError("CONFLICT", "Email already registered");
@@ -63,32 +48,27 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
   const passwordHash = await hashPassword(input.password);
   const pair = generateRefreshToken();
 
-  let doc: UserDoc;
   try {
-    doc = await User.create({
-      name: input.name,
-      email: input.email,
-      passwordHash,
-      refreshTokens: [
-        {
-          tokenHash: pair.hash,
-          familyId: pair.familyId,
-          expiresAt: pair.expiresAt,
-          previousTokenHash: null,
-          previousUsedAt: null,
-        },
-      ],
+    // One transaction, so a failure never leaves an account without its workspace.
+    const doc = await mongoose.connection.transaction(async (session) => {
+      const user = new User({
+        name: input.name,
+        email: input.email,
+        passwordHash,
+        refreshTokens: [
+          {
+            tokenHash: pair.hash,
+            familyId: pair.familyId,
+            expiresAt: pair.expiresAt,
+            previousTokenHash: null,
+            previousUsedAt: null,
+          },
+        ],
+      });
+      await user.save({ session });
+      await createWithOwner(user.id, "My Workspace", session);
+      return user;
     });
-  } catch (err) {
-    if ((err as { code?: number }).code === 11000) {
-      throw new AppError("CONFLICT", "Email already registered");
-    }
-    throw err;
-  }
-
-  try {
-    const workspace = await Workspace.create({ name: "My Workspace", ownerId: doc.id });
-    await WorkspaceMember.create({ workspaceId: workspace._id, userId: doc.id, role: "owner" });
 
     const accessToken = await signAccessToken(doc.id);
     return {
@@ -96,7 +76,9 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
       refreshCookie: { value: pair.raw, expiresAt: pair.expiresAt },
     };
   } catch (err) {
-    await rollbackRegistration(doc.id);
+    if ((err as { code?: number }).code === 11000) {
+      throw new AppError("CONFLICT", "Email already registered");
+    }
     throw err;
   }
 }

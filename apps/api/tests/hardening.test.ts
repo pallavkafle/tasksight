@@ -60,6 +60,15 @@ describe("API hardening", () => {
     expect(await WorkspaceMember.countDocuments({})).toBe(0);
   });
 
+  it("creates one account when the same email registers twice at once", async () => {
+    const email = `twice_${Date.now()}@test.local`;
+    const results = await Promise.all([register(email), register(email)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await User.countDocuments({ email })).toBe(1);
+    expect(await Workspace.countDocuments({})).toBe(1);
+  });
+
   it("prunes expired tokens and caps active tokens at 10 on login", async () => {
     const email = `login_cap_${Date.now()}@test.local`;
     expect((await register(email)).status).toBe(201);

@@ -46,7 +46,11 @@ workspaceRouter.post(
   requireRole("owner"),
   validateBody(addMemberSchema),
   async (req, res) => {
-    await service.addMember(param(req, "workspaceId"), req.valid?.body as AddMemberInput);
+    await service.addMember(
+      param(req, "workspaceId"),
+      req.user!.id,
+      req.valid?.body as AddMemberInput,
+    );
     res.status(204).end();
   },
 );
@@ -59,6 +63,7 @@ workspaceRouter.patch(
   async (req, res) => {
     await service.changeRole(
       param(req, "workspaceId"),
+      req.user!.id,
       objectIdParam(req, "userId"),
       (req.valid?.body as UpdateMemberRoleInput).role,
     );
@@ -71,7 +76,11 @@ workspaceRouter.delete(
   requireAuth,
   requireRole("owner"),
   async (req, res) => {
-    await service.removeMember(param(req, "workspaceId"), objectIdParam(req, "userId"));
+    await service.removeMember(
+      param(req, "workspaceId"),
+      req.user!.id,
+      objectIdParam(req, "userId"),
+    );
     res.status(204).end();
   },
 );
@@ -81,7 +90,7 @@ workspaceRouter.delete(
   requireAuth,
   requireRole("viewer"),
   async (req, res) => {
-    await service.removeMember(param(req, "workspaceId"), req.user!.id);
+    await service.removeMember(param(req, "workspaceId"), req.user!.id, req.user!.id);
     res.status(204).end();
   },
 );
