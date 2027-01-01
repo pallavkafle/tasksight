@@ -51,7 +51,7 @@ The board has To do, In progress, and Done columns. Filters cover priority, assi
 
 ### Insight
 
-Insight (RAG) provides suggested questions and a question input. Responses appear in a conversation view; task citations are clickable and open the cited task on the board. Loading, request-error, and sample-answer states are shown in the conversation.
+Insight (RAG) provides a short hint about what it can answer and a question input. Responses appear in a conversation view; task citations are clickable and open the cited task on the board. Loading, request-error, and sample-answer states are shown in the conversation.
 
 ### Members
 

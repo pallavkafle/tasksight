@@ -2,7 +2,7 @@ import { z } from "zod";
 import { taskPrioritySchema } from "./tasks";
 
 // IANA timezone, validated with Intl (same pattern as taskStatsQuerySchema).
-const tzSchema = z
+export const tzSchema = z
   .string()
   .trim()
   .min(1)

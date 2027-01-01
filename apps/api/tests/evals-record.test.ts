@@ -78,7 +78,7 @@ class RunnerProvider extends AgentProvider {
     }
     if (req.system?.includes("Answer using only the task records")) {
       this.calls++;
-      const taskId = /<task id="([a-f\d]{24})">/i.exec(req.prompt)?.[1];
+      const taskId = /<task id="([a-f\d]{24})"/i.exec(req.prompt)?.[1];
       const phrase = /Task notes:\s*(.*?)\n<\/task>/s.exec(req.prompt)?.[1]?.split(". ")[0];
       if (!taskId || !phrase) throw new Error("Ask task context was not present");
       return {

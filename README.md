@@ -159,7 +159,8 @@ docs/            Project guides and internal lists
 
 ## Limitations and next steps
 
-- Insight searches task data, not comments.
+- Insight searches task data, not comments. It reads only the closest matches, so it cannot list or count every task.
+- Insight sends the matching tasks, including assignee names, to Gemini.
 - Insight returns plain text and does not stream responses.
 - Web tests cover helper and client behavior; there is no browser-level UI test suite.
 - The board displays up to 300 tasks and shows a notice when the list is truncated.
