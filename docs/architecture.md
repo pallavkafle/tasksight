@@ -78,7 +78,7 @@ flowchart LR
   - On success, replay each queued request once. A second 401 redirects to `/login`.
   - On rejection (the refresh call answers 401 or 403): clear the token, clear the TanStack Query cache, and the protected layout redirects to `/login`.
   - Network errors, 429 and 5xx do NOT log the user out. The request fails with a web-only `NETWORK` error and the user can retry. A replay that still returns 401 after a successful refresh also ends the session.
-  - After the app loads, call `GET /api/health` before the first refresh to wake the API; show the wake screen if it is slow. The wake screen appears after the first failed check, and a "did not respond" screen with a retry button appears after 90 seconds.
+  - After the app loads, call `GET /api/health` before the first refresh to wake the API; show the wake screen if it is slow. If checking the session then fails with anything but a 401, show the same retry screen instead of the login page. The wake screen appears after the first failed check, and a "did not respond" screen with a retry button appears after 90 seconds.
   - Scope is per tab. The server grace window covers simultaneous tabs.
 
 ## 5. API contract
