@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { registerSchema, type RegisterInput } from "@tasksight/shared";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api";
+import { pathAfterAuth } from "@/lib/invite-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,7 +32,7 @@ export default function RegisterPage() {
     setApiError(null);
     try {
       await authRegister(data.name, data.email, data.password);
-      router.push("/"); // Redirect to home on success
+      router.push(pathAfterAuth());
     } catch (err) {
       if (err instanceof ApiError) {
         setApiError(err.message);

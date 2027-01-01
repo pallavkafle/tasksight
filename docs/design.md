@@ -55,7 +55,7 @@ Insight (RAG) provides a short hint about what it can answer and a question inpu
 
 ### Members
 
-The Members page lists workspace members and their roles. Owners can invite existing TaskSight users, change roles, and remove members. Members can leave a workspace when allowed. The page also supports creating a workspace and prevents the last owner from leaving or being demoted.
+The Members page lists workspace members and their roles. Owners can create invite links, see and cancel the open ones, change roles, and remove members. An invite link opens the Join page, which shows the workspace, who sent the invite and the role; the person joins only by pressing Join, and can sign in or register first. Members can leave a workspace when allowed. The page also supports creating a workspace and prevents the last owner from leaving or being demoted.
 
 ### Usage
 

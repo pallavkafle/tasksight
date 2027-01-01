@@ -20,7 +20,7 @@ TaskSight is for individuals and small teams who manage tasks together in worksp
 | Area | Built behavior |
 | --- | --- |
 | Dashboard | Shows task totals, overdue tasks, tasks due this week, in-progress tasks, completed tasks this week, and a seven-day completion chart. |
-| Workspaces and members | Create workspaces, invite existing users, assign roles, remove members, and leave a workspace. The last owner cannot leave or be demoted. |
+| Workspaces and members | Create workspaces, invite people with single-use links they have to accept, assign roles, remove members, and leave a workspace. The last owner cannot leave or be demoted. |
 | Kanban board | Organizes tasks by status. Supports priority, assignee, and label filters, touch drag, and up to 300 displayed tasks. |
 | Natural-language quick add | Parses a task description and shows the proposed task for confirmation. A manual task form is available when parsing cannot be used. |
 | Insight | Searches task titles, descriptions, subtasks, and labels within the workspace, then reads the current status, dates, and assignee of the closest matches. Answers can link to verified task citations. |
