@@ -6,23 +6,21 @@ import { StatCard } from "@/components/stat-card";
 
 interface DashboardStatsProps {
   stats: TaskStatsResponse;
-  overdue: number;
-  dueThisWeek: number;
 }
 
-export function DashboardStats({ stats, overdue, dueThisWeek }: DashboardStatsProps) {
+export function DashboardStats({ stats }: DashboardStatsProps) {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
       <StatCard label="Total tasks" value={stats.total} icon={<ListTodo className="size-4" />} />
       <StatCard
         label="Overdue"
-        value={overdue}
-        tone={overdue > 0 ? "alert" : "default"}
+        value={stats.overdue}
+        tone={stats.overdue > 0 ? "alert" : "default"}
         icon={<AlertCircle className="size-4" />}
       />
       <StatCard
         label="Due this week"
-        value={dueThisWeek}
+        value={stats.dueThisWeek}
         icon={<CalendarClock className="size-4" />}
       />
       <StatCard

@@ -15,9 +15,15 @@ function localDateString(date: Date, timeZone: string): string {
   }).format(date);
 }
 
-export async function getTaskStats(workspaceId: string, tz: string): Promise<TaskStatsResponse> {
+export async function getTaskStats(
+  workspaceId: string,
+  tz: string,
+  now = new Date(),
+): Promise<TaskStatsResponse> {
   const wsId = new mongoose.Types.ObjectId(workspaceId);
-  const now = new Date();
+  // Due dates are stored at noon UTC of the chosen day, so compare them with UTC day limits.
+  const todayStart = new Date(`${localDateString(now, tz)}T00:00:00.000Z`);
+  const weekEnd = new Date(todayStart.getTime() + DAYS * DAY_MS);
   // One extra day covers the largest timezone offset.
   const since = new Date(now.getTime() - (DAYS + 1) * DAY_MS);
 
@@ -36,9 +42,15 @@ export async function getTaskStats(workspaceId: string, tz: string): Promise<Tas
     },
   ] as unknown as PipelineStage[];
 
-  const [byStatus, byDay] = await Promise.all([
+  const duePipeline = [
+    { $match: { workspaceId: wsId, status: { $ne: "done" }, dueDate: { $lt: weekEnd } } },
+    { $group: { _id: { $lt: ["$dueDate", todayStart] }, count: { $sum: 1 } } },
+  ] as unknown as PipelineStage[];
+
+  const [byStatus, byDay, byLate] = await Promise.all([
     Task.aggregate<{ _id: string; count: number }>(statusPipeline),
     Task.aggregate<{ _id: string; count: number }>(dayPipeline),
+    Task.aggregate<{ _id: boolean; count: number }>(duePipeline),
   ]);
 
   const counts = { todo: 0, in_progress: 0, done: 0 };
@@ -58,6 +70,8 @@ export async function getTaskStats(workspaceId: string, tz: string): Promise<Tas
   return {
     counts,
     total: counts.todo + counts.in_progress + counts.done,
+    overdue: byLate.find((r) => r._id)?.count ?? 0,
+    dueThisWeek: byLate.find((r) => !r._id)?.count ?? 0,
     completedByDay,
     completedLast7Days: completedByDay.reduce((sum, d) => sum + d.count, 0),
   };

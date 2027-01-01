@@ -3,12 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { differenceInCalendarDays, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { Plus } from "lucide-react";
 import { taskStatsResponseSchema, type Task } from "@tasksight/shared";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
-import { EMPTY_FILTERS, fetchAllTasks } from "@/lib/tasks-api";
+import { fetchDashboardTasks } from "@/lib/tasks-api";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { DashboardChart } from "@/components/dashboard-chart";
@@ -78,28 +78,24 @@ function greeting(): string {
   return "evening";
 }
 
-function daysUntil(task: Task): number | null {
-  return task.dueDate ? differenceInCalendarDays(parseISO(task.dueDate), new Date()) : null;
-}
-
 function TaskListCard({
   title,
+  count,
   tasks,
   empty,
   onOpen,
 }: {
   title: string;
+  count: number;
   tasks: Task[];
   empty: string;
   onOpen: (task: Task) => void;
 }) {
-  const shown = tasks.slice(0, LIST_LIMIT);
   return (
     <Card size="sm">
       <CardHeader>
         <CardTitle>
-          {title}{" "}
-          <span className="font-normal text-muted-foreground tabular-nums">{tasks.length}</span>
+          {title} <span className="font-normal text-muted-foreground tabular-nums">{count}</span>
         </CardTitle>
         <CardAction>
           <Link href="/board" className="text-xs text-primary underline-offset-4 hover:underline">
@@ -108,11 +104,11 @@ function TaskListCard({
         </CardAction>
       </CardHeader>
       <CardContent>
-        {shown.length === 0 ? (
+        {tasks.length === 0 ? (
           <p className="py-4 text-center text-xs text-muted-foreground">{empty}</p>
         ) : (
           <ul className="-my-1 divide-y">
-            {shown.map((task) => (
+            {tasks.map((task) => (
               <TaskRow key={task.id} task={task} onOpen={onOpen} />
             ))}
           </ul>
@@ -152,26 +148,13 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
 
   const tasks = useQuery({
     queryKey: ["tasks", workspaceId, "dashboard"],
-    queryFn: () => fetchAllTasks(workspaceId, EMPTY_FILTERS),
+    queryFn: () => fetchDashboardTasks(workspaceId, format(new Date(), "yyyy-MM-dd"), LIST_LIMIT),
   });
 
   function openTask(task: Task | null) {
     setDialogTask(task);
     setDialogOpen(true);
   }
-
-  const open = (tasks.data?.items ?? []).filter((t) => t.status !== "done");
-  const overdue = open
-    .filter((t) => {
-      const d = daysUntil(t);
-      return d !== null && d < 0;
-    })
-    .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""));
-  const dueThisWeek = open.filter((t) => {
-    const d = daysUntil(t);
-    return d !== null && d >= 0 && d <= 6;
-  }).length;
-  const inProgress = open.filter((t) => t.status === "in_progress");
 
   const rawName = user?.name.split(" ")[0] ?? "";
   const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
@@ -230,18 +213,20 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
 
       {stats.data && tasks.data && (
         <>
-          <DashboardStats stats={stats.data} overdue={overdue.length} dueThisWeek={dueThisWeek} />
+          <DashboardStats stats={stats.data} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <TaskListCard
               title="Overdue"
-              tasks={overdue}
+              count={stats.data.overdue}
+              tasks={tasks.data.overdue}
               empty="Nothing overdue."
               onOpen={openTask}
             />
             <TaskListCard
               title="In progress"
-              tasks={inProgress}
+              count={stats.data.counts.in_progress}
+              tasks={tasks.data.inProgress}
               empty={stats.data.total === 0 ? "No tasks yet." : "Nothing in progress."}
               onOpen={openTask}
             />
