@@ -83,12 +83,14 @@ function TaskForm({
   task,
   readOnly,
   initialValues,
+  notice,
   onSaved,
   onClose,
 }: {
   task: Task | null;
   readOnly: boolean;
   initialValues?: TaskDialogInitialValues;
+  notice?: string;
   onSaved?: () => void;
   onClose: () => void;
 }) {
@@ -269,7 +271,7 @@ function TaskForm({
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <DialogHeader>
         <DialogTitle>{heading}</DialogTitle>
-        <DialogDescription>{intro}</DialogDescription>
+        <DialogDescription>{notice ?? intro}</DialogDescription>
       </DialogHeader>
 
       <div className="space-y-2">
@@ -481,6 +483,7 @@ export function TaskDialog({
   task,
   readOnly,
   initialValues,
+  notice,
   onSaved,
 }: {
   open: boolean;
@@ -488,6 +491,7 @@ export function TaskDialog({
   task: Task | null;
   readOnly: boolean;
   initialValues?: TaskDialogInitialValues;
+  notice?: string;
   onSaved?: () => void;
 }) {
   return (
@@ -498,6 +502,7 @@ export function TaskDialog({
           task={task}
           readOnly={readOnly}
           initialValues={initialValues}
+          notice={notice}
           onSaved={onSaved}
           onClose={() => onOpenChange(false)}
         />

@@ -54,7 +54,8 @@ export function CommandBar() {
         }),
       });
       const parsed = parseTaskResponseSchema.safeParse(response);
-      if (!parsed.success) {
+      // A sample is not what the user typed, so treat it as a failed parse.
+      if (!parsed.success || parsed.data.fromSample) {
         throw new ApiError("INTERNAL", "Unexpected response from the server");
       }
       setConfirmChip(parsed.data);
@@ -105,6 +106,7 @@ export function CommandBar() {
         onOpenChange={setIsManualFormOpen}
         task={null}
         initialValues={{ title: value }}
+        notice="Quick add could not fill in the details. Your text is in the title, and nothing is saved yet."
         onSaved={() => setValue("")}
         readOnly={false}
       />
@@ -121,17 +123,7 @@ export function CommandBar() {
               <div className="flex items-center gap-3">
                 <Sparkles className="h-5 w-5 text-primary" />
                 <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium">{confirmChip.task.title}</p>
-                    {confirmChip.fromSample && (
-                      <Badge
-                        variant="secondary"
-                        className="text-[9px] px-1 h-4 uppercase text-muted-foreground"
-                      >
-                        Sample
-                      </Badge>
-                    )}
-                  </div>
+                  <p className="text-sm font-medium">{confirmChip.task.title}</p>
                   <div className="flex gap-2 mt-1 flex-wrap">
                     <Badge
                       variant="outline"
