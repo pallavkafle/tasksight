@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
 import { createApp } from "../src/app";
-import { setLlmForTests } from "../src/llm";
+import { LlmError, setLlmForTests } from "../src/llm";
 import { ResponseCache } from "../src/llm/cache";
 import { LlmLimiter } from "../src/llm/limiter";
 import { LlmService, type CachedGenerate, type LlmServiceOptions } from "../src/llm/service";
@@ -120,6 +120,23 @@ describe("POST /ai/agent/propose and /ai/agent/approve", () => {
     const unchanged = await Task.findById(task._id);
     expect(unchanged?.subtasks).toHaveLength(0);
     expect(unchanged?.version).toBe(0);
+  });
+
+  it("returns 429 with a clear message when the AI limit is reached", async () => {
+    const task = await makeTask();
+    const provider = new FakeProvider().queueGenerate(
+      new LlmError("quota", "Gemini daily quota reached"),
+      new LlmError("quota", "Gemini daily quota reached"),
+    );
+    setLlmForTests(makeService(provider));
+
+    const response = await propose([String(task._id)]);
+
+    expect(response.status).toBe(429);
+    expect(response.body.error).toEqual({
+      code: "RATE_LIMITED",
+      message: "The daily AI limit has been reached. It resets within 24 hours.",
+    });
   });
 
   it("approves a generated-subtasks action once and treats a repeated key as a no-op", async () => {

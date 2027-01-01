@@ -195,13 +195,42 @@ describe("POST /ai/parse-task — HTTP layer", () => {
     expect(typeof res.body.fromSample).toBe("boolean");
   });
 
-  it("returns an error and no task when the AI quota is used up", async () => {
-    setLlmForTests(makeSvc({ userDailyQuota: 0 }));
-    const res = await request(app)
+  async function parseWith(overrides: Partial<LlmServiceOptions>) {
+    setLlmForTests(makeSvc(overrides));
+    return request(app)
       .post("/ai/parse-task")
       .set("Authorization", `Bearer ${token}`)
       .send({ text: "buy milk", tz: "UTC" });
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(res.body.task).toBeUndefined();
+  }
+
+  it("returns 429 and no task when the daily AI limit is used up", async () => {
+    const res = await parseWith({ userDailyQuota: 0 });
+    expect(res.status).toBe(429);
+    expect(res.body).toEqual({
+      error: {
+        code: "RATE_LIMITED",
+        message: "The daily AI limit has been reached. It resets within 24 hours.",
+      },
+    });
+  });
+
+  it("returns 429 when the provider asks us to slow down", async () => {
+    fake.queueGenerate(new LlmError("rate_limited", "x"), new LlmError("rate_limited", "x"));
+    const res = await parseWith({});
+    expect(res.status).toBe(429);
+    expect(res.body.error).toEqual({
+      code: "RATE_LIMITED",
+      message: "The AI service is busy. Please wait a minute and try again.",
+    });
+  });
+
+  it("returns a clear 500 without provider details when the AI is down", async () => {
+    fake.queueGenerate(new LlmError("unavailable", "GEMINI_API_KEY is not set"));
+    const res = await parseWith({});
+    expect(res.status).toBe(500);
+    expect(res.body.error).toEqual({
+      code: "INTERNAL",
+      message: "The AI service is not available right now. Please try again later.",
+    });
   });
 });
