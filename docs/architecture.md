@@ -92,6 +92,9 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 | `POST /auth/refresh` | cookie only | 200 `{accessToken, user}`, cookie rotated | 401 invalid, expired, or an old cookie used again |
 | `POST /auth/logout` | cookie | 204, cookie cleared | n/a |
 | `GET /auth/me` | `Authorization: Bearer` | 200 `{user}` | 401 |
+| `GET /auth/sessions` | Bearer | 200 `{sessions:[{id,device,createdAt,lastUsedAt,current}]}`, own devices only | 401 |
+| `DELETE /auth/sessions/:sessionId` | Bearer, own only | 204, that device is signed out on its next request | 401, 404 |
+| `POST /auth/sessions/revoke-others` | Bearer | 204, every other device is signed out | 401 |
 | `GET /workspaces` | `Authorization: Bearer` | 200 `{workspaces:[{id,name,ownerId}]}` | 401 |
 | `POST /workspaces` | `{name}` + Bearer | 201 `{workspace:{id,name,ownerId}}` | 400, 401 |
 | `GET /workspaces/:workspaceId` | Bearer, any role | 200 `{workspace, members:[{userId,role,name,email}]}` | 401, 403, 404 |

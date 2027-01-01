@@ -7,10 +7,16 @@ import {
 } from "@tasksight/shared";
 import { env } from "../config/env";
 import { AppError } from "../errors/AppError";
+import { objectIdParam } from "../middleware/param";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import * as service from "../modules/auth/service";
-import { endSession } from "../modules/auth/sessions";
+import {
+  endOtherSessions,
+  endSession,
+  endSessionById,
+  listSessions,
+} from "../modules/auth/sessions";
 
 const COOKIE_NAME = "refreshToken";
 const COOKIE_PATH = "/api/auth";
@@ -62,4 +68,18 @@ authRouter.post("/auth/logout", async (req, res) => {
 
 authRouter.get("/auth/me", requireAuth, (req, res) => {
   res.status(200).json({ user: req.user });
+});
+
+authRouter.get("/auth/sessions", requireAuth, async (req, res) => {
+  res.status(200).json({ sessions: await listSessions(req.user!.id, req.sessionId!) });
+});
+
+authRouter.post("/auth/sessions/revoke-others", requireAuth, async (req, res) => {
+  await endOtherSessions(req.user!.id, req.sessionId!);
+  res.status(204).end();
+});
+
+authRouter.delete("/auth/sessions/:sessionId", requireAuth, async (req, res) => {
+  await endSessionById(req.user!.id, objectIdParam(req, "sessionId"));
+  res.status(204).end();
 });

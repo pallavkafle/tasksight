@@ -34,10 +34,10 @@ Coral is an attention accent, not text color on light surfaces. `--muted` is a s
 
 ## Layout and navigation
 
-- **Desktop:** A teal sidebar contains the TaskSight mark, workspace switcher, Dashboard, Board, and Insight (RAG) links. Members and Usage are grouped under Manage. The signed-in user, theme toggle, and sign-out action sit at the bottom.
+- **Desktop:** A teal sidebar contains the TaskSight mark, workspace switcher, Dashboard, Board, and Insight (RAG) links. Members, Usage and Account are grouped under Manage. The signed-in user, theme toggle, and sign-out action sit at the bottom.
 - **Main area:** Page content scrolls within a shared column. `PageShell` provides the page title, optional description and actions, and a consistent maximum width.
 - **Command bar:** Docked below page content for owners and members, except on Insight. `Ctrl K` focuses its input. Parsed tasks appear for confirmation before saving; the manual task form is available when parsing cannot be used.
-- **Mobile:** A compact header contains the app name, workspace switcher, theme toggle, and sign-out action. A bottom navigation bar links to Dashboard, Board, Insight (RAG), Members, and Usage.
+- **Mobile:** A compact header contains the app name, workspace switcher, theme toggle, account link, and sign-out action. A bottom navigation bar links to Dashboard, Board, Insight (RAG), Members, and Usage.
 
 ## Screens
 
@@ -52,6 +52,10 @@ The board has To do, In progress, and Done columns. Filters cover priority, assi
 ### Insight
 
 Insight (RAG) provides a short hint about what it can answer and a question input. Responses appear in a conversation view; task citations are clickable and open the cited task on the board. Loading, request-error, and sample-answer states are shown in the conversation.
+
+### Account
+
+The Account page lists the devices that are signed in, with the current one marked. People can sign out one device or all the others.
 
 ### Members
 
