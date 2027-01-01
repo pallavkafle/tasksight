@@ -246,9 +246,13 @@ async function evaluateOrdinaryCase(
       text: `Task notes: ${item.expected.answerIncludes.join(". ")}`,
     });
   }
-  const result = await answerAsk({ question: item.input.question, workspaceId }, userId, {
-    vectorRepo: new FixtureVectorRepo(vectorResults),
-  });
+  const result = await answerAsk(
+    { question: item.input.question, workspaceId, tz: "UTC" },
+    userId,
+    {
+      vectorRepo: new FixtureVectorRepo(vectorResults),
+    },
+  );
   return { fixture: fixtureForAsk(item, result.text), fromSample: result.fromSample };
 }
 

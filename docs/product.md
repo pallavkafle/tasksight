@@ -23,7 +23,7 @@ TaskSight is for individuals and small teams who manage tasks together in worksp
 | Workspaces and members | Create workspaces, invite existing users, assign roles, remove members, and leave a workspace. The last owner cannot leave or be demoted. |
 | Kanban board | Organizes tasks by status. Supports priority, assignee, and label filters, touch drag, and up to 300 displayed tasks. |
 | Natural-language quick add | Parses a task description and shows the proposed task for confirmation. A manual task form is available when parsing cannot be used. |
-| Insight | Searches task titles, descriptions, subtasks, and labels within the workspace. Answers can link to verified task citations. |
+| Insight | Searches task titles, descriptions, subtasks, and labels within the workspace, then reads the current status, dates, and assignee of the closest matches. Answers can link to verified task citations. |
 | Subtask suggestions | Suggests task subtasks for review; selected suggestions are added only after confirmation. |
 | Agent | Proposes subtask additions or due-date changes. A member or owner reviews and approves the proposal; task versions are checked before changes are applied. |
 | Usage | Displays AI calls, tokens, estimated cost, quota, and p95 latency. |

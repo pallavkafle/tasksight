@@ -18,7 +18,7 @@ Output ONLY JSON with these keys:
 Weekday names mean the NEXT such day after today. "today" and "tomorrow" are literal.
 Default priority is "medium" when not stated.`;
 
-function todayInTz(d: Date, tz: string): string {
+export function todayInTz(d: Date, tz: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: tz,
     year: "numeric",
@@ -27,7 +27,7 @@ function todayInTz(d: Date, tz: string): string {
   }).format(d);
 }
 
-function weekdayInTz(d: Date, tz: string): string {
+export function weekdayInTz(d: Date, tz: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long" }).format(d);
 }
 

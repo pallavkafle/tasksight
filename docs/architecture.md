@@ -105,7 +105,7 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 | `PATCH /workspaces/:workspaceId/tasks/:taskId` | partial + Bearer, member+ | 200 `{task}` | 400, 401, 403, 404 |
 | `DELETE /workspaces/:workspaceId/tasks/:taskId` | Bearer, member+ | 204 | 401, 403, 404 |
 | `GET /workspaces/:workspaceId/tasks/stats` | Bearer, viewer+; query: `tz` (IANA name, default `UTC`) | 200 `{counts:{todo,in_progress,done}, total, completedByDay:[{date,count}] x7, completedLast7Days}` | 400, 401, 403, 404 |
-| `POST /ai/ask` | `{question (trim, 1 to 500 chars), workspaceId}` + Bearer; workspace member; top `ASK_TOP_K` (default 5) | 200 `text/plain; charset=utf-8`; raw answer, no JSON/SSE; sample answers set `X-Ask-From-Sample: true` | 400, 401, 403, 429, 500 |
+| `POST /ai/ask` | `{question (trim, 1 to 500 chars), workspaceId, tz? (IANA zone, default UTC)}` + Bearer; workspace member; top `ASK_TOP_K` (default 5) | 200 `text/plain; charset=utf-8`; raw answer, no JSON/SSE; sample answers set `X-Ask-From-Sample: true` | 400, 401, 403, 429, 500 |
 | `POST /ai/parse-task` | `{text (1 to 500 chars), tz? (IANA zone, default UTC), workspaceId?}` + Bearer | 200 `{task:{title,priority,dueDate (ISO at 12:00 UTC or null),labels[]}, fromSample}` | 400, 401, 403, 429, 500 |
 | `POST /ai/subtasks` | `{taskId, workspaceId}` + Bearer; workspace member or owner; task must belong to workspace | 200 `{subtasks:[{title,done:false}], fromSample}`; trimmed titles are 1-200 chars, invalid output is retried once, and suggestions are not saved or allowed to exceed 30 total | 400, 401, 403, 404, 429, 500 |
 | `POST /ai/agent/propose` | `{workspaceId, taskIds:[1..10]}` + Bearer; member+; every task must belong to the workspace | 201 `{proposal:{id,actions:[{id,taskId,tool,description,taskTitle,before,after}],expiresAt}, idempotencyKey}`; up to 10 actions, matching `DiffView`; stores target versions and before-snapshot but writes no tasks. TTL is `AGENT_PROPOSAL_TTL_MINUTES` (default 10) | 400, 401, 403, 404, 429, 500 |
@@ -149,7 +149,7 @@ Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second
 |---|---|
 | Quick-add | Model returns JSON validated with Zod, one retry, confirm chip. On quota, rate limit, outage or parse failure the API returns an error, never a sample, and the UI opens the task form with the text the user typed |
 | Subtasks | Same pattern. The API returns suggestions; the user adds the ones they want to the task form, and they are saved as embedded checklist items when the task is saved |
-| Insight | Task-only vector search pre-filtered by workspaceId after membership check; plain-text answer; retain each `[task:<id>]` only when retrieved and confirmed to exist in that workspace |
+| Insight | Task-only vector search pre-filtered by workspaceId after membership check; status, priority, dates and assignee name are read live from the database for each match; it sees only the top matches, so it cannot give complete lists; plain-text answer; retain each `[task:<id>]` only when retrieved and confirmed to exist in that workspace |
 | Agent | Proposals only (section 9) |
 | Observability | Each call writes an `AiLog` row. The Usage page shows p95 latency and estimated cost per feature |
 
