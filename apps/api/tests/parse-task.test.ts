@@ -128,17 +128,25 @@ describe("parseTask — prompt injection + delimiters", () => {
   });
 });
 
-describe("parseTask — sample fallback", () => {
-  it("returns fromSample=true when provider is unavailable", async () => {
+describe("parseTask — AI unavailable", () => {
+  it("fails instead of inventing a task when the daily quota is used up", async () => {
+    setLlmForTests(makeSvc({ userDailyQuota: 0 }));
+    await expect(
+      parseTask({ text: "buy milk", tz: "UTC", workspaceId: null } as never, USER_ID, {
+        now: FIXED_NOW,
+      }),
+    ).rejects.toMatchObject({ name: "LlmError", reason: "quota" });
+    expect(fake.generateCalls).toHaveLength(0);
+  });
+
+  it("fails instead of inventing a task when the provider is down", async () => {
     for (let i = 0; i < 5; i++) fake.queueGenerate(new LlmError("provider", "down"));
     setLlmForTests(makeSvc());
-    const res = await parseTask(
-      { text: "anything", tz: "UTC", workspaceId: null } as never,
-      USER_ID,
-      { now: FIXED_NOW },
-    );
-    expect(res.fromSample).toBe(true);
-    expect(res.task.title).toBe("Submit the report");
+    await expect(
+      parseTask({ text: "buy milk", tz: "UTC", workspaceId: null } as never, USER_ID, {
+        now: FIXED_NOW,
+      }),
+    ).rejects.toMatchObject({ name: "LlmError", reason: "provider" });
   });
 });
 
@@ -185,5 +193,15 @@ describe("POST /ai/parse-task — HTTP layer", () => {
     expect(res.status).toBe(200);
     expect(res.body.task.title).toBe("Submit the report");
     expect(typeof res.body.fromSample).toBe("boolean");
+  });
+
+  it("returns an error and no task when the AI quota is used up", async () => {
+    setLlmForTests(makeSvc({ userDailyQuota: 0 }));
+    const res = await request(app)
+      .post("/ai/parse-task")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "buy milk", tz: "UTC" });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.body.task).toBeUndefined();
   });
 });

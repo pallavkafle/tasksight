@@ -72,14 +72,14 @@ describe("LlmService.generate", () => {
       limits: { main: { rpm: 1, rpd: 10 }, fb: { rpm: 1, rpd: 10 } },
     });
     const userId = newUser();
-    const ctx = { userId, feature: "parse_task" as const };
+    const ctx = { userId, feature: "subtasks" as const };
     provider.queueGenerate(reply("main"), reply("fb"));
 
     await service.generate(ctx, { prompt: "a" });
     await service.generate(ctx, { prompt: "b" });
     const out = await service.generate(ctx, { prompt: "c" });
 
-    expect(out).toMatchObject({ fromSample: true, text: sampleFor("parse_task") });
+    expect(out).toMatchObject({ fromSample: true, text: sampleFor("subtasks") });
     expect(provider.generateCalls).toHaveLength(2);
     expect(cache.size).toBe(2);
     expect(await AiLog.findOne({ userId, fromSample: true })).toMatchObject({

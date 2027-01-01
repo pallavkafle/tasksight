@@ -28,7 +28,7 @@ export const envSchema = z
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(14),
     REFRESH_GRACE_SECONDS: z.coerce.number().int().nonnegative().default(10),
 
-    // LLM. The key is optional: without it every call returns the sample fallback.
+    // LLM. The key is optional: without it a call returns its saved sample, or fails if it has none.
     GEMINI_API_KEY: z.string().trim().default(""),
     GEMINI_TEXT_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
     GEMINI_FALLBACK_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),

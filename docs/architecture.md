@@ -147,7 +147,7 @@ Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second
 
 | Feature | Mechanism |
 |---|---|
-| Quick-add | Model returns JSON validated with Zod, one retry, confirm chip. On rate limit or parse failure the UI opens a pre-filled manual form |
+| Quick-add | Model returns JSON validated with Zod, one retry, confirm chip. On quota, rate limit, outage or parse failure the API returns an error, never a sample, and the UI opens the task form with the text the user typed |
 | Subtasks | Same pattern. The API returns suggestions; the user adds the ones they want to the task form, and they are saved as embedded checklist items when the task is saved |
 | Insight | Task-only vector search pre-filtered by workspaceId after membership check; plain-text answer; retain each `[task:<id>]` only when retrieved and confirmed to exist in that workspace |
 | Agent | Proposals only (section 9) |
@@ -209,4 +209,4 @@ Live comparisons call real providers and are separate from offline replay, which
 - The API is bundled with tsup for production. Render and Vercel are configured in `render.yaml` and `apps/web/vercel.json`.
 - Known gaps are tracked in `docs/internal/issues.md`; improvement ideas are in `docs/internal/improvements.md`.
 - Every model call goes through `getLlm()`, which handles caching, per-user quotas, rate limits, retries, sample fallbacks for supported features, and usage logging. Prices are in `llm/pricing.ts`; a model without a price gives `estCost: null`.
-- The API starts without `GEMINI_API_KEY`; supported AI features then return saved sample answers.
+- The API starts without `GEMINI_API_KEY`; subtasks and Insight then return saved sample answers, and quick add returns an error.
