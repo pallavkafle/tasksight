@@ -99,6 +99,11 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 | `PATCH /workspaces/:workspaceId/members/:userId` | `{role}` + Bearer, owner | 204 | 400, 401, 403, 404 |
 | `DELETE /workspaces/:workspaceId/members/:userId` | Bearer, owner | 204 | 401, 403, 404 |
 | `DELETE /workspaces/:workspaceId/leave` | Bearer, any role | 204 | 401, 403, 404 |
+| `POST /workspaces/:workspaceId/invites` | `{role: member or viewer, label? (max 60)}` + Bearer, owner | 201 `{invite:{id,role,label,createdAt,expiresAt}, token}`. The token is shown only here | 400, 401, 403, 409 when 20 are open |
+| `GET /workspaces/:workspaceId/invites` | Bearer, owner | 200 `{invites:[...]}`, open invites only, never tokens | 401, 403, 404 |
+| `DELETE /workspaces/:workspaceId/invites/:inviteId` | Bearer, owner | 204, the link stops working | 401, 403, 404 |
+| `POST /invites/preview` | `{token}`, no sign-in | 200 `{workspaceName, inviterName, role, expiresAt}` | 400, 404 not valid any more, 429 |
+| `POST /invites/accept` | `{token}` + Bearer | 200 `{workspace}`. A repeat by the same person succeeds while they are still a member | 400, 401, 404 not valid any more, 409 already a member, 429 |
 | `GET /workspaces/:workspaceId/tasks` | Bearer, viewer+; query: status, priority, assigneeId, label, dueFrom, dueTo, sort, limit(1-100), cursor | 200 `{items:[Task], nextCursor}` | 400, 401, 403, 404 |
 | `POST /workspaces/:workspaceId/tasks` | `{title, ...}` + Bearer, member+ | 201 `{task}` | 400, 401, 403 |
 | `GET /workspaces/:workspaceId/tasks/:taskId` | Bearer, viewer+ | 200 `{task}` | 401, 403, 404 |
@@ -119,12 +124,13 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 - **User shape:** `{ id, name, email }`. A Mongoose `toJSON` transform maps `_id` to `id` and drops `passwordHash` and `refreshTokens`.
 - **Workspace shape:** `{ id, name, ownerId }`. `ownerId` is the User id string. `toJSON` maps `_id` → `id`.
 - **Workspace member shape:** `{ userId, role, name, email }`. `role` ∈ `owner | member | viewer`. `name` and `email` are joined from User.
+- **Invites:** a link works once, for 7 days, and never grants `owner`. Only the SHA-256 hash of the 256-bit token is stored, and the token is sent in request bodies because URLs are logged. Unknown, used, expired and revoked links get the same answer. Accepting uses the link and creates the membership in one transaction. When an owner is demoted or removed, their open links are revoked.
 - **Roles:** `owner > member > viewer`. `requireRole(min)` allows `role >= min`. The last owner cannot demote themselves or leave (returns `FORBIDDEN`). Membership changes in one workspace run one at a time in a transaction (`db/workspaceLock.ts`), so two owners who leave at the same moment cannot leave it without an owner.
 - **Task shape:** `{ id, workspaceId, title, description, status, priority, dueDate, labels[], assigneeId, subtasks[], createdBy, version, embeddingStatus, completedAt, createdAt, updatedAt }`. `status` ∈ `todo | in_progress | done`; `priority` ∈ `low | medium | high`; `dueDate` and `assigneeId` nullable; `subtasks` capped at 30. Every successful task PATCH increments `version` atomically. `completedAt` is an ISO string or null. It is set when a task is created as `done` or moves to `done`, cleared when it leaves `done`, and stays null for tasks that were already done before the field existed.
 - **Task pagination:** cursor is base64url JSON `{v, i}` where `v` is the sort value (createdAt or dueDate with null-sentinel) and `i` is the `_id` tiebreak. Sort is 2-key (`sortVal`, `_id`) so pages never duplicate or skip. `null` dueDate sorts last in both directions.
 
 ## 6. Request pipeline (Express 5)
-Order: pino-http, helmet, cors, `/health`, rate limiter, `express.json({ limit: "100kb" })`, routes, 404 handler, error handler. The limiter sits before body parsing so throttled requests stay cheap. `/auth/*` and `/ai/*` get stricter limiters. Defaults: 600 requests per 15 minutes per IP overall and 300 for `/auth/*`; login and register share a stricter limiter that counts only failed attempts (10 per 15 minutes). `RATE_LIMIT_ENABLED=false` turns every limiter off (local development only). The default in-memory limiter store resets when Render spins down, which is acceptable for one instance.
+Order: pino-http, helmet, cors, `/health`, rate limiter, `express.json({ limit: "100kb" })`, routes, 404 handler, error handler. The limiter sits before body parsing so throttled requests stay cheap. `/auth/*` and `/ai/*` get stricter limiters. Defaults: 600 requests per 15 minutes per IP overall and 300 for `/auth/*`; login and register share a stricter limiter that counts only failed attempts (10 per 15 minutes). `/invites/*` allows 30 requests per 15 minutes per IP. `RATE_LIMIT_ENABLED=false` turns every limiter off (local development only). The default in-memory limiter store resets when Render spins down, which is acceptable for one instance.
 
 Validation: a Zod middleware parses `params`, `query` and `body` and stores the result on `req.valid` (typed). Express 5 makes `req.query` a read-only getter, so it is never assigned. Mongoose runs with strict schemas and `sanitizeFilter: true` for NoSQL operator injection.
 
@@ -135,6 +141,7 @@ Validation: a Zod middleware parses `params`, `query` and `body` and stores the 
 | User | name, email (unique), passwordHash, refreshTokens[] (tokenHash, familyId, expiresAt, previousTokenHash, previousUsedAt) |
 | Workspace | name, ownerId (who created it; permissions come from WorkspaceMember), membershipVersion |
 | WorkspaceMember | workspaceId, userId, role (`owner`, `member`, `viewer`) |
+| WorkspaceInvite | workspaceId, tokenHash (unique), role, label, createdBy, expiresAt, usedBy, usedAt, revokedAt. Deleted 30 days after expiry |
 | Task | workspaceId, title, description, status, priority, dueDate, labels[], assigneeId, subtasks[] (`{title, done}`, max 30), createdBy, version, embeddingStatus (`clean`, `dirty`), completedAt, timestamps |
 | RagChunk | workspaceId, sourceType, sourceId, text, embedding (768 floats), updatedAt |
 | AgentProposal | workspaceId, createdBy, actions[], targetVersions, expiresAt, idempotencyKey, status, snapshot |

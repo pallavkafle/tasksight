@@ -6,6 +6,7 @@ import { Workspace, type WorkspaceDoc } from "../../models/Workspace";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
 import { Task } from "../../models/Task";
 import { User } from "../../models/User";
+import { WorkspaceInvite } from "../../models/WorkspaceInvite";
 
 export interface WorkspaceResponse {
   id: string;
@@ -25,7 +26,7 @@ export interface WorkspaceDetailResponse {
   members: MemberResponse[];
 }
 
-function toWorkspace(w: WorkspaceDoc): WorkspaceResponse {
+export function toWorkspace(w: WorkspaceDoc): WorkspaceResponse {
   return { id: w.id, name: w.name, ownerId: String(w.ownerId) };
 }
 
@@ -87,7 +88,7 @@ export async function getDetail(workspaceId: string): Promise<WorkspaceDetailRes
 }
 
 // The route checks the role first, but the person may lose it before the change starts.
-async function assertOwner(
+export async function assertOwner(
   workspaceId: string,
   userId: string,
   session: ClientSession,
@@ -102,6 +103,19 @@ async function isLastOwner(workspaceId: string, session: ClientSession): Promise
     session,
   );
   return owners <= 1;
+}
+
+// Links from someone who is no longer an owner must stop working.
+async function revokeInvitesOf(
+  workspaceId: string,
+  createdBy: string,
+  session: ClientSession,
+): Promise<void> {
+  await WorkspaceInvite.updateMany(
+    { workspaceId, createdBy, usedAt: null, revokedAt: null },
+    { $set: { revokedAt: new Date() } },
+    { session },
+  );
 }
 
 export async function addMember(
@@ -137,6 +151,7 @@ export async function changeRole(
     }
     target.role = role;
     await target.save({ session });
+    if (role !== "owner") await revokeInvitesOf(workspaceId, targetUserId, session);
   });
 }
 
@@ -156,6 +171,7 @@ export async function removeMember(
       throw new AppError("FORBIDDEN", "Cannot remove the last owner");
     }
     await WorkspaceMember.deleteOne({ _id: target._id }, { session });
+    await revokeInvitesOf(workspaceId, targetUserId, session);
     // Unassign tasks that pointed at the removed member so nothing dangles.
     await Task.updateMany(
       { workspaceId, assigneeId: targetUserId },

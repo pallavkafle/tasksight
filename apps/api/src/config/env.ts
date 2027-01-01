@@ -22,6 +22,8 @@ export const envSchema = z
     AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     AUTH_BRUTE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     AUTH_BRUTE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+    INVITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+    INVITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
     JWT_ACCESS_SECRET: z.string().default(""),
     TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(1),
