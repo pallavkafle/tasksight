@@ -1,4 +1,3 @@
-import { Types } from "mongoose";
 import { symbols } from "pino";
 import request from "supertest";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,24 +15,13 @@ import { User } from "../src/models/User";
 import { Workspace } from "../src/models/Workspace";
 import { WorkspaceInvite } from "../src/models/WorkspaceInvite";
 import { WorkspaceMember } from "../src/models/WorkspaceMember";
-import { signAccessToken } from "../src/modules/auth/tokens";
+import { makePerson, type Person } from "./helpers/people";
 
 const INVALID_MESSAGE = "This invite link is not valid any more. Ask for a new one.";
-
-interface Person {
-  id: string;
-  auth: string;
-}
 
 let app = createApp();
 let owner: Person;
 let workspaceId: string;
-
-async function makePerson(name = "Person"): Promise<Person> {
-  const id = new Types.ObjectId();
-  await User.create({ _id: id, name, email: `${id}@test.local`, passwordHash: "unused" });
-  return { id: String(id), auth: `Bearer ${await signAccessToken(String(id))}` };
-}
 
 async function joinAs(role: WorkspaceRole): Promise<Person> {
   const person = await makePerson();

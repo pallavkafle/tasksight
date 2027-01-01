@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
 import { createApp } from "../src/app";
-import { User } from "../src/models/User";
-import { hashRefreshToken } from "../src/modules/auth/tokens";
 
 const validUser = {
   name: "Test",
@@ -108,35 +106,6 @@ describe("POST /auth/refresh", () => {
     // A is now the previous token, freshly rotated (0s elapsed < 10s grace)
     const rot2 = await request(app).post("/auth/refresh").set("Cookie", a);
     expect(rot2.status).toBe(200);
-  });
-
-  it("revokes the whole family on reuse after the grace window", async () => {
-    const reg = await register();
-    const a = cookieValue(reg);
-    const b = cookieValue(await request(app).post("/auth/refresh").set("Cookie", a));
-
-    // Push previousUsedAt 15s into the past: outside the 10s grace window.
-    const hashA = hashRefreshToken(a.replace("refreshToken=", ""));
-    const user = await User.findOne({ "refreshTokens.previousTokenHash": hashA });
-    if (!user) throw new Error("expected user with previous token");
-    const shifted = user.refreshTokens.map((t) => ({
-      tokenHash: t.tokenHash,
-      familyId: t.familyId,
-      expiresAt: t.expiresAt,
-      previousTokenHash: t.previousTokenHash ?? null,
-      previousUsedAt: t.previousUsedAt ? new Date(Date.now() - 15000) : null,
-    }));
-    user.set("refreshTokens", shifted);
-    await user.save();
-
-    // Reuse of A: 401, family revoked.
-    const reuse = await request(app).post("/auth/refresh").set("Cookie", a);
-    expect(reuse.status).toBe(401);
-    expect(reuse.body.error.code).toBe("UNAUTHORIZED");
-
-    // B is in the same family, so it must also be dead.
-    const bRes = await request(app).post("/auth/refresh").set("Cookie", b);
-    expect(bRes.status).toBe(401);
   });
 });
 

@@ -10,7 +10,6 @@ import { errorHandler } from "../src/errors/handler";
 import { User } from "../src/models/User";
 import { Workspace } from "../src/models/Workspace";
 import { WorkspaceMember } from "../src/models/WorkspaceMember";
-import { hashRefreshToken } from "../src/modules/auth/tokens";
 
 let app: Express;
 
@@ -26,23 +25,6 @@ async function register(email = `hardening_${Date.now()}_${Math.random()}@test.l
   return request(app)
     .post("/auth/register")
     .send({ name: "Test", email, password: "Password123!" });
-}
-
-function cookieValue(res: request.Response): string {
-  const cookies = res.headers["set-cookie"] as string[] | undefined;
-  const found = cookies?.find((cookie) => cookie.startsWith("refreshToken="));
-  if (!found) throw new Error("Missing refreshToken cookie");
-  return found.split(";")[0]!;
-}
-
-function tokenRecord(familyId: string, expiresAt: Date, tokenHash = familyId) {
-  return {
-    tokenHash,
-    familyId,
-    expiresAt,
-    previousTokenHash: null,
-    previousUsedAt: null,
-  };
 }
 
 describe("API hardening", () => {
@@ -67,88 +49,6 @@ describe("API hardening", () => {
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await User.countDocuments({ email })).toBe(1);
     expect(await Workspace.countDocuments({})).toBe(1);
-  });
-
-  it("prunes expired tokens and caps active tokens at 10 on login", async () => {
-    const email = `login_cap_${Date.now()}@test.local`;
-    expect((await register(email)).status).toBe(201);
-    const user = await User.findOne({ email });
-    if (!user) throw new Error("Registered user was not found");
-
-    const now = Date.now();
-    user.set("refreshTokens", [
-      tokenRecord("expired", new Date(now - 1)),
-      ...Array.from({ length: 11 }, (_, i) =>
-        tokenRecord(`family-${i}`, new Date(now + 86_400_000)),
-      ),
-    ]);
-    await user.save();
-
-    const res = await request(app).post("/auth/login").send({ email, password: "Password123!" });
-
-    expect(res.status).toBe(200);
-    const updated = await User.findOne({ email });
-    if (!updated) throw new Error("Logged-in user was not found");
-    expect(updated.refreshTokens).toHaveLength(10);
-    expect(updated.refreshTokens.every((token) => token.expiresAt.getTime() > now)).toBe(true);
-    expect(updated.refreshTokens.some((token) => token.familyId === "family-0")).toBe(false);
-    expect(updated.refreshTokens.some((token) => token.familyId === "family-10")).toBe(true);
-  });
-
-  it("prunes expired tokens and caps active tokens at 10 on refresh", async () => {
-    const email = `refresh_cap_${Date.now()}@test.local`;
-    const registered = await register(email);
-    expect(registered.status).toBe(201);
-    const cookie = cookieValue(registered);
-    const rawToken = cookie.slice("refreshToken=".length);
-    const user = await User.findOne({ email });
-    if (!user) throw new Error("Registered user was not found");
-
-    const now = Date.now();
-    user.set("refreshTokens", [
-      tokenRecord("expired", new Date(now - 1)),
-      ...Array.from({ length: 11 }, (_, i) =>
-        tokenRecord(`family-${i}`, new Date(now + 86_400_000)),
-      ),
-      tokenRecord("current-family", new Date(now + 86_400_000), hashRefreshToken(rawToken)),
-    ]);
-    await user.save();
-
-    const res = await request(app).post("/auth/refresh").set("Cookie", cookie);
-
-    expect(res.status).toBe(200);
-    const updated = await User.findOne({ email });
-    if (!updated) throw new Error("Refreshed user was not found");
-    expect(updated.refreshTokens).toHaveLength(10);
-    expect(updated.refreshTokens.every((token) => token.expiresAt.getTime() > now)).toBe(true);
-    expect(updated.refreshTokens.some((token) => token.familyId === "family-0")).toBe(false);
-  });
-
-  it("prunes expired tokens and keeps logout token records bounded", async () => {
-    const email = `logout_cap_${Date.now()}@test.local`;
-    const registered = await register(email);
-    const cookie = cookieValue(registered);
-    const rawToken = cookie.slice("refreshToken=".length);
-    const user = await User.findOne({ email });
-    if (!user) throw new Error("Registered user was not found");
-
-    const now = Date.now();
-    user.set("refreshTokens", [
-      tokenRecord("expired", new Date(now - 1)),
-      ...Array.from({ length: 11 }, (_, i) =>
-        tokenRecord(`family-${i}`, new Date(now + 86_400_000)),
-      ),
-      tokenRecord("current-family", new Date(now + 86_400_000), hashRefreshToken(rawToken)),
-    ]);
-    await user.save();
-
-    await request(app).post("/auth/logout").set("Cookie", cookie).expect(204);
-
-    const updated = await User.findOne({ email });
-    if (!updated) throw new Error("Logged-out user was not found");
-    expect(updated.refreshTokens.length).toBeLessThanOrEqual(10);
-    expect(updated.refreshTokens.every((token) => token.expiresAt.getTime() > now)).toBe(true);
-    expect(updated.refreshTokens.some((token) => token.familyId === "current-family")).toBe(false);
   });
 
   it("rejects production access-token secrets shorter than 32 characters", () => {

@@ -1,16 +1,5 @@
 import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
 
-const refreshTokenSchema = new Schema(
-  {
-    tokenHash: { type: String, required: true },
-    familyId: { type: String, required: true },
-    expiresAt: { type: Date, required: true },
-    previousTokenHash: { type: String, default: null },
-    previousUsedAt: { type: Date, default: null },
-  },
-  { _id: false },
-);
-
 const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 80 },
@@ -23,7 +12,6 @@ const userSchema = new Schema(
       index: true,
     },
     passwordHash: { type: String, required: true, select: false },
-    refreshTokens: { type: [refreshTokenSchema], default: [] },
   },
   {
     timestamps: true,
@@ -33,15 +21,13 @@ const userSchema = new Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;
+        // Left in older records by the first version. Sessions replaced it.
         delete ret.refreshTokens;
         return ret;
       },
     },
   },
 );
-
-userSchema.index({ "refreshTokens.tokenHash": 1 });
-userSchema.index({ "refreshTokens.previousTokenHash": 1 });
 
 export type UserDoc = HydratedDocument<InferSchemaType<typeof userSchema>>;
 export const User = model("User", userSchema);

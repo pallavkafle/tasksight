@@ -28,6 +28,7 @@ export const envSchema = z
     JWT_ACCESS_SECRET: z.string().default(""),
     TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(1),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(14),
+    SESSION_MAX_DAYS: z.coerce.number().int().positive().default(90),
     REFRESH_GRACE_SECONDS: z.coerce.number().int().nonnegative().default(10),
 
     // LLM. The key is optional: without it a call returns its saved sample, or fails if it has none.
