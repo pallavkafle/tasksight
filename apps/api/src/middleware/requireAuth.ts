@@ -32,6 +32,7 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
     return;
   }
 
+  req.sessionId = payload.sid;
   req.user = { id: user.id, name: user.name, email: user.email };
   next();
 };

@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import mongoose, { type ClientSession } from "mongoose";
+import type { Session as SessionResponse } from "@tasksight/shared";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/AppError";
 import { Session } from "../../models/Session";
@@ -73,9 +74,35 @@ export async function endOldestSessions(userId: string): Promise<void> {
   if (extra.length > 0) await Session.deleteMany({ $or: extra.map(({ _id }) => ({ _id })) });
 }
 
+function notExpired() {
+  return { expiresAt: mongoose.trusted({ $gt: new Date() }) };
+}
+
 export async function isSessionActive(sid: string, userId: string): Promise<boolean> {
-  const expiresAt = mongoose.trusted({ $gt: new Date() });
-  return (await Session.exists({ sid, userId, expiresAt })) !== null;
+  return (await Session.exists({ sid, userId, ...notExpired() })) !== null;
+}
+
+export async function listSessions(userId: string, currentSid: string): Promise<SessionResponse[]> {
+  const sessions = await Session.find({ userId, ...notExpired() }).sort({
+    lastUsedAt: -1,
+    _id: -1,
+  });
+  return sessions.map((session) => ({
+    id: session.id,
+    device: session.device,
+    createdAt: session.createdAt.toISOString(),
+    lastUsedAt: session.lastUsedAt.toISOString(),
+    current: session.sid === currentSid,
+  }));
+}
+
+export async function endSessionById(userId: string, id: string): Promise<void> {
+  const { deletedCount } = await Session.deleteOne({ _id: id, userId });
+  if (deletedCount === 0) throw new AppError("NOT_FOUND", "Device not found");
+}
+
+export async function endOtherSessions(userId: string, currentSid: string): Promise<void> {
+  await Session.deleteMany({ userId, sid: mongoose.trusted({ $ne: currentSid }) });
 }
 
 export interface RefreshedSession extends StartedSession {
