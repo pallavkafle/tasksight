@@ -13,13 +13,16 @@ import {
   type AgentProposeRequest,
   type AgentProposalResponse,
   type Subtask,
+  type UpdateTaskInput,
 } from "@tasksight/shared";
 import { env } from "../../config/env";
+import { withWorkspaceLock } from "../../db/workspaceLock";
 import { AppError } from "../../errors/AppError";
 import { getLlm } from "../../llm";
 import { AgentProposal } from "../../models/AgentProposal";
 import { Task } from "../../models/Task";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
+import { applyTaskEdits, type TaskEdit } from "../changes/applyTaskEdits";
 import { sanitizePromptText } from "./promptText";
 
 const modelActionSchema = z.discriminatedUnion("tool", [
@@ -293,17 +296,29 @@ function conflict(message: string, details?: Array<{ path: string; message: stri
   return new AppError("CONFLICT", message, details);
 }
 
-async function expirePendingProposal(
-  proposalId: string,
-  workspaceId: string,
-  idempotencyKey: string,
-): Promise<boolean> {
-  const expired = await AgentProposal.findOneAndUpdate(
-    { _id: proposalId, workspaceId, status: "pending", idempotencyKey },
-    { $set: { status: "expired" } },
-    { returnDocument: "after" },
-  );
-  return expired !== null;
+type StoredProposal = NonNullable<Awaited<ReturnType<typeof AgentProposal.findOne>>>;
+
+/** One edit per task, built on the contents that the person saw when they reviewed the proposal. */
+function toTaskEdits(proposal: StoredProposal): TaskEdit[] {
+  return proposal.snapshot.map((seen) => {
+    const values: UpdateTaskInput = {};
+    for (const action of proposal.actions) {
+      if (!action.taskId.equals(seen.taskId)) continue;
+      if (action.tool === "generate_subtasks" && action.subtasks) {
+        values.subtasks = [...(values.subtasks ?? seen.subtasks), ...action.subtasks].map(
+          ({ title, done }) => ({ title, done }),
+        );
+      } else if (action.tool === "reschedule_overdue" && action.dueDate) {
+        values.dueDate = action.dueDate;
+      }
+    }
+    return {
+      action: "update",
+      taskId: String(seen.taskId),
+      values,
+      expectedVersion: seen.version,
+    };
+  });
 }
 
 export async function approveProposal(
@@ -327,145 +342,54 @@ export async function approveProposal(
   if (!membership || (membership.role !== "member" && membership.role !== "owner")) {
     throw new AppError("FORBIDDEN", "Insufficient role");
   }
-  if (proposal.idempotencyKey !== input.idempotencyKey) {
-    throw conflict("Approval key does not match this proposal");
-  }
-  if (proposal.status === "approved")
-    return agentApproveResponseSchema.parse({ alreadyApproved: true });
-  if (proposal.status === "expired") throw conflict("Proposal is expired or stale");
 
-  const now = new Date();
-  if (proposal.expiresAt.getTime() <= now.getTime()) {
-    const expired = await expirePendingProposal(
-      input.proposalId,
-      workspaceId,
-      input.idempotencyKey,
+  const result = await withWorkspaceLock(workspaceId, async (session) => {
+    const proposal = await AgentProposal.findOne({ _id: input.proposalId, workspaceId }).session(
+      session,
     );
-    if (!expired) {
-      const latest = await AgentProposal.findOne({ _id: input.proposalId, workspaceId });
-      if (latest?.status === "approved" && latest.idempotencyKey === input.idempotencyKey) {
-        return agentApproveResponseSchema.parse({ alreadyApproved: true });
-      }
+    if (!proposal) throw new AppError("NOT_FOUND", "Proposal not found");
+    if (proposal.idempotencyKey !== input.idempotencyKey) {
+      throw conflict("Approval key does not match this proposal");
     }
-    throw conflict("Proposal has expired");
-  }
+    if (proposal.status === "approved") return { alreadyApproved: true };
+    if (proposal.status === "expired") throw conflict("Proposal is expired or stale");
 
-  const currentVersions = await Promise.all(
-    proposal.targetVersions.map(async ({ taskId, version }) => {
-      const task = await Task.findOne({ _id: taskId, workspaceId });
-      return {
-        taskId: String(taskId),
-        expectedVersion: version,
-        currentVersion: task?.version ?? null,
-      };
-    }),
-  );
-  const staleTargets = currentVersions.filter(
-    ({ expectedVersion, currentVersion }) => currentVersion !== expectedVersion,
-  );
-  if (staleTargets.length) {
-    const expired = await expirePendingProposal(
-      input.proposalId,
-      workspaceId,
-      input.idempotencyKey,
-    );
-    if (!expired) {
-      const latest = await AgentProposal.findOne({ _id: input.proposalId, workspaceId });
-      if (latest?.status === "approved" && latest.idempotencyKey === input.idempotencyKey) {
-        return agentApproveResponseSchema.parse({ alreadyApproved: true });
-      }
-      throw conflict("Proposal is no longer pending");
-    }
-    throw conflict(
-      "Proposal is stale; no changes were applied. Create a new proposal.",
-      staleTargets.map(({ taskId }) => ({
-        path: "targetVersions",
-        message: `Task ${taskId} changed or no longer exists`,
-      })),
-    );
-  }
-
-  const claimed = await AgentProposal.findOneAndUpdate(
-    {
-      _id: input.proposalId,
-      workspaceId,
-      status: "pending",
-      idempotencyKey: input.idempotencyKey,
-      expiresAt: mongoose.trusted({ $gt: now }),
-    },
-    { $set: { status: "approved" } },
-    { returnDocument: "after" },
-  );
-  if (!claimed) {
-    const latest = await AgentProposal.findOne({
-      _id: input.proposalId,
-      workspaceId,
-    });
-    if (latest?.status === "approved" && latest.idempotencyKey === input.idempotencyKey) {
-      return agentApproveResponseSchema.parse({ alreadyApproved: true });
-    }
-    if (latest?.status === "pending" && latest.expiresAt.getTime() <= Date.now()) {
-      await expirePendingProposal(input.proposalId, workspaceId, input.idempotencyKey);
-      throw conflict("Proposal has expired");
-    }
-    throw conflict("Proposal is no longer pending");
-  }
-
-  const versions = new Map(
-    claimed.targetVersions.map(({ taskId, version }) => [String(taskId), version]),
-  );
-  const snapshots = new Map(
-    claimed.snapshot.map((snapshot) => [String(snapshot.taskId), snapshot]),
-  );
-  type StoredAction = (typeof claimed.actions)[number];
-  const actionGroups = new Map<string, StoredAction[]>();
-  for (const action of claimed.actions) {
-    const taskId = String(action.taskId);
-    const group = actionGroups.get(taskId) ?? [];
-    group.push(action);
-    actionGroups.set(taskId, group);
-  }
-
-  const appliedActionIds: string[] = [];
-  const staleActionIds: string[] = [];
-  for (const [taskId, actions] of actionGroups) {
-    const snapshot = snapshots.get(taskId);
-    const version = versions.get(taskId);
-    if (!snapshot || version === undefined) {
-      staleActionIds.push(...actions.map(({ id }) => id));
-      continue;
+    // A refusal is returned, not thrown, so that the transaction also saves the expired status.
+    const expire = async (refusal: AppError) => {
+      proposal.status = "expired";
+      await proposal.save({ session });
+      return refusal;
+    };
+    if (proposal.expiresAt.getTime() <= Date.now()) {
+      return expire(conflict("Proposal has expired"));
     }
 
-    const set: Record<string, unknown> = {};
-    for (const action of actions) {
-      if (action.tool === "generate_subtasks" && action.subtasks) {
-        const existing = (set.subtasks as Subtask[] | undefined) ?? snapshot.subtasks;
-        set.subtasks = [
-          ...existing,
-          ...action.subtasks.map(({ title, done }) => ({ title, done })),
-        ];
-        set.embeddingStatus = "dirty";
-      } else if (action.tool === "reschedule_overdue" && action.dueDate) {
-        set.dueDate = action.dueDate;
-      }
+    try {
+      await applyTaskEdits(
+        workspaceId,
+        { actorId: userId, source: "ai", proposalId: input.proposalId },
+        toTaskEdits(proposal),
+        session,
+      );
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== "CONFLICT") throw error;
+      return expire(
+        conflict(
+          "Proposal is stale; no changes were applied. Create a new proposal.",
+          error.details?.map(({ message }) => ({ path: "targetVersions", message })),
+        ),
+      );
     }
 
-    const updated = await Task.findOneAndUpdate(
-      { _id: taskId, workspaceId, version },
-      { $set: set, $inc: { version: 1 } },
-      { returnDocument: "after", runValidators: true },
-    );
-    if (updated) appliedActionIds.push(...actions.map(({ id }) => id));
-    else staleActionIds.push(...actions.map(({ id }) => id));
-  }
-
-  await AgentProposal.updateOne(
-    { _id: input.proposalId, workspaceId, status: "approved" },
-    { $set: { appliedActionIds, staleActionIds } },
-  );
-  return agentApproveResponseSchema.parse({
-    alreadyApproved: false,
-    appliedActionIds,
-    staleActionIds,
+    proposal.status = "approved";
+    proposal.appliedActionIds = proposal.actions.map(({ id }) => id);
+    await proposal.save({ session });
+    return {
+      alreadyApproved: false,
+      appliedActionIds: proposal.appliedActionIds,
+      staleActionIds: [],
+    };
   });
+  if (result instanceof AppError) throw result;
+  return agentApproveResponseSchema.parse(result);
 }
