@@ -1,7 +1,6 @@
 # Contributing
 
-Thanks for taking a look at TaskSight. Setup and scripts are in the [README](README.md), and the design is
-described in [docs/architecture.md](docs/architecture.md).
+Thanks for taking a look at TaskSight. Setup, architecture and decisions are in the [README](README.md).
 
 ## Requirements
 
@@ -27,23 +26,18 @@ pnpm eval:replay
 `v2` is where development comes together. `main` is the stable branch, and every merge into it is deployed.
 
 1. Update `v2` and branch from it: `feat/...`, `fix/...`, `refactor/...`, `chore/...`, `test/...` or `docs/...`.
-2. Make one improvement per branch, with its tests. Put unrelated work in another pull request.
-3. Open a pull request into `v2`. Use a conventional commit that describes the work as the title, for example
-   `fix(auth): isolate login limits by account`. Do not use version or phase names.
-4. Merge with **Squash and merge** after CI passes. The title becomes the commit on `v2`.
+2. Build one feature or fix per branch, in a few meaningful commits: for example the API, its tests, the web part
+   and the documentation. Each commit should pass the checks.
+3. When it is complete, open one pull request into `v2`. Do not open one per commit, and keep unrelated work out.
+4. Merge with **Create a merge commit** after CI passes, so the separate commits stay visible.
+
+Use conventional commits that describe the work, for example `feat(api): add transactional change records`. Do not use
+version or phase names. Never force-push `main` or `v2`.
 
 ## Releases
 
-1. Open a pull request from `v2` into `main`. The title says what the release brings, for example
-   `release: workspace invitations and session management`.
-2. Merge with **Create a merge commit**. Never squash a release: that hides the separate commits behind one, and
-   causes conflicts in the next release.
-3. Tag `main` when a release is worth returning to. `v1.0.0` marks the first public version. Tags are never moved.
-
-Commits `50c848b` and `e25cc73` on `main` are two releases that were squashed. Their separate commits are pull
-requests 79 to 98 on `v2`.
-
-Never force-push `main` or `v2`.
+`main` only receives a stable release that was decided on, not every finished feature. It is one pull request from `v2`,
+merged with **Create a merge commit** so the history of both branches stays connected. Tags are never moved.
 
 ## Code style
 
