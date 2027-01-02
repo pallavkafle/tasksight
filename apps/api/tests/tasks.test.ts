@@ -3,6 +3,7 @@ import request from "supertest";
 import type { Express } from "express";
 import mongoose from "mongoose";
 import { createApp } from "../src/app";
+import { addMember } from "./helpers/members";
 import { env } from "../src/config/env";
 import { setLlmForTests } from "../src/llm";
 import { ResponseCache } from "../src/llm/cache";
@@ -51,14 +52,6 @@ async function ownerAndWs() {
   const user = await makeUser();
   const wsId = await makeWorkspace(user.token);
   return { ...user, wsId };
-}
-
-async function addMember(token: string, wsId: string, email: string, role: string) {
-  await request(app)
-    .post(`/workspaces/${wsId}/members`)
-    .set("Authorization", `Bearer ${token}`)
-    .send({ email, role })
-    .expect(204);
 }
 
 describe("POST /workspaces/:id/tasks — create + defaults", () => {
@@ -145,7 +138,7 @@ describe("GET /workspaces/:id/tasks — filters", () => {
   it("filters by assigneeId", async () => {
     const { token, wsId } = await ownerAndWs();
     const other = await makeUser();
-    await addMember(token, wsId, other.email, "member");
+    await addMember(wsId, other.email, "member");
     await createTask(token, wsId, { title: "mine", assigneeId: other.id });
     await createTask(token, wsId, { title: "unassigned" });
     const res = await request(app)
@@ -322,9 +315,9 @@ describe("PATCH /workspaces/:id/tasks/:taskId — update contract", () => {
 
 describe("RBAC — viewer cannot write", () => {
   it("viewer cannot create a task", async () => {
-    const { token, wsId } = await ownerAndWs();
+    const { wsId } = await ownerAndWs();
     const viewer = await makeUser();
-    await addMember(token, wsId, viewer.email, "viewer");
+    await addMember(wsId, viewer.email, "viewer");
     const res = await createTask(viewer.token, wsId, { title: "x" });
     expect(res.status).toBe(403);
   });
@@ -332,7 +325,7 @@ describe("RBAC — viewer cannot write", () => {
   it("viewer cannot update or delete a task", async () => {
     const { token, wsId } = await ownerAndWs();
     const viewer = await makeUser();
-    await addMember(token, wsId, viewer.email, "viewer");
+    await addMember(wsId, viewer.email, "viewer");
     const create = await createTask(token, wsId, { title: "x" });
     const taskId = create.body.task.id;
     const upd = await request(app)
@@ -349,7 +342,7 @@ describe("RBAC — viewer cannot write", () => {
   it("viewer can list and read tasks", async () => {
     const { token, wsId } = await ownerAndWs();
     const viewer = await makeUser();
-    await addMember(token, wsId, viewer.email, "viewer");
+    await addMember(wsId, viewer.email, "viewer");
     const create = await createTask(token, wsId, { title: "x" });
     const taskId = create.body.task.id;
     const list = await request(app)
@@ -386,7 +379,7 @@ describe("assignee: must be a workspace member", () => {
   it("create with a member assignee returns 201", async () => {
     const { token, wsId } = await ownerAndWs();
     const member = await makeUser();
-    await addMember(token, wsId, member.email, "member");
+    await addMember(wsId, member.email, "member");
     const res = await createTask(token, wsId, { title: "x", assigneeId: member.id });
     expect(res.status).toBe(201);
     expect(res.body.task.assigneeId).toBe(member.id);
@@ -408,7 +401,7 @@ describe("assignee: must be a workspace member", () => {
   it("removing a member unassigns their tasks and bumps version", async () => {
     const { token, wsId } = await ownerAndWs();
     const member = await makeUser();
-    await addMember(token, wsId, member.email, "member");
+    await addMember(wsId, member.email, "member");
     const create = await createTask(token, wsId, { title: "x", assigneeId: member.id });
     const taskId = create.body.task.id;
     const versionBefore = create.body.task.version;

@@ -1,9 +1,12 @@
-import type { AddMemberInput, CreateWorkspaceInput, WorkspaceRole } from "@tasksight/shared";
+import mongoose, { type ClientSession } from "mongoose";
+import type { CreateWorkspaceInput, WorkspaceRole } from "@tasksight/shared";
+import { withWorkspaceLock } from "../../db/workspaceLock";
 import { AppError } from "../../errors/AppError";
 import { Workspace, type WorkspaceDoc } from "../../models/Workspace";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
 import { Task } from "../../models/Task";
 import { User } from "../../models/User";
+import { WorkspaceInvite } from "../../models/WorkspaceInvite";
 
 export interface WorkspaceResponse {
   id: string;
@@ -23,7 +26,7 @@ export interface WorkspaceDetailResponse {
   members: MemberResponse[];
 }
 
-function toWorkspace(w: WorkspaceDoc): WorkspaceResponse {
+export function toWorkspace(w: WorkspaceDoc): WorkspaceResponse {
   return { id: w.id, name: w.name, ownerId: String(w.ownerId) };
 }
 
@@ -38,12 +41,27 @@ export async function listForUser(userId: string): Promise<WorkspaceResponse[]> 
   return workspaces.map(toWorkspace);
 }
 
+/** Call inside a transaction, so that a workspace never exists without its owner. */
+export async function createWithOwner(
+  userId: string,
+  name: string,
+  session: ClientSession,
+): Promise<WorkspaceDoc> {
+  const workspace = new Workspace({ name, ownerId: userId });
+  await workspace.save({ session });
+  await WorkspaceMember.create([{ workspaceId: workspace._id, userId, role: "owner" }], {
+    session,
+  });
+  return workspace;
+}
+
 export async function create(
   userId: string,
   input: CreateWorkspaceInput,
 ): Promise<WorkspaceResponse> {
-  const workspace = await Workspace.create({ name: input.name, ownerId: userId });
-  await WorkspaceMember.create({ workspaceId: workspace._id, userId, role: "owner" });
+  const workspace = await mongoose.connection.transaction((session) =>
+    createWithOwner(userId, input.name, session),
+  );
   return toWorkspace(workspace);
 }
 
@@ -69,40 +87,80 @@ export async function getDetail(workspaceId: string): Promise<WorkspaceDetailRes
   };
 }
 
-export async function addMember(workspaceId: string, input: AddMemberInput): Promise<void> {
-  const targetUser = await User.findOne({ email: input.email });
-  if (!targetUser) throw new AppError("NOT_FOUND", "No user with that email");
-  const existing = await WorkspaceMember.findOne({ workspaceId, userId: targetUser.id });
-  if (existing) throw new AppError("CONFLICT", "User is already a member of this workspace");
-  await WorkspaceMember.create({ workspaceId, userId: targetUser.id, role: input.role });
+// The route checks the role first, but the person may lose it before the change starts.
+export async function assertOwner(
+  workspaceId: string,
+  userId: string,
+  session: ClientSession,
+): Promise<void> {
+  const actor = await WorkspaceMember.findOne({ workspaceId, userId }).session(session);
+  if (!actor) throw new AppError("FORBIDDEN", "Not a member of this workspace");
+  if (actor.role !== "owner") throw new AppError("FORBIDDEN", "Insufficient role");
+}
+
+async function isLastOwner(workspaceId: string, session: ClientSession): Promise<boolean> {
+  const owners = await WorkspaceMember.countDocuments({ workspaceId, role: "owner" }).session(
+    session,
+  );
+  return owners <= 1;
+}
+
+// Links from someone who is no longer an owner must stop working.
+async function revokeInvitesOf(
+  workspaceId: string,
+  createdBy: string,
+  session: ClientSession,
+): Promise<void> {
+  await WorkspaceInvite.updateMany(
+    { workspaceId, createdBy, usedAt: null, revokedAt: null },
+    { $set: { revokedAt: new Date() } },
+    { session },
+  );
 }
 
 export async function changeRole(
   workspaceId: string,
+  actorId: string,
   targetUserId: string,
   role: WorkspaceRole,
 ): Promise<void> {
-  const target = await WorkspaceMember.findOne({ workspaceId, userId: targetUserId });
-  if (!target) throw new AppError("NOT_FOUND", "Member not found");
-  if (target.role === "owner" && role !== "owner") {
-    const owners = await WorkspaceMember.countDocuments({ workspaceId, role: "owner" });
-    if (owners <= 1) throw new AppError("FORBIDDEN", "Cannot demote the last owner");
-  }
-  target.role = role;
-  await target.save();
+  await withWorkspaceLock(workspaceId, async (session) => {
+    await assertOwner(workspaceId, actorId, session);
+    const target = await WorkspaceMember.findOne({ workspaceId, userId: targetUserId }).session(
+      session,
+    );
+    if (!target) throw new AppError("NOT_FOUND", "Member not found");
+    if (target.role === "owner" && role !== "owner" && (await isLastOwner(workspaceId, session))) {
+      throw new AppError("FORBIDDEN", "Cannot demote the last owner");
+    }
+    target.role = role;
+    await target.save({ session });
+    if (role !== "owner") await revokeInvitesOf(workspaceId, targetUserId, session);
+  });
 }
 
-export async function removeMember(workspaceId: string, targetUserId: string): Promise<void> {
-  const target = await WorkspaceMember.findOne({ workspaceId, userId: targetUserId });
-  if (!target) throw new AppError("NOT_FOUND", "Member not found");
-  if (target.role === "owner") {
-    const owners = await WorkspaceMember.countDocuments({ workspaceId, role: "owner" });
-    if (owners <= 1) throw new AppError("FORBIDDEN", "Cannot remove the last owner");
-  }
-  await WorkspaceMember.deleteOne({ _id: target._id });
-  // Unassign tasks that pointed at the removed member so nothing dangles.
-  await Task.updateMany(
-    { workspaceId, assigneeId: targetUserId },
-    { $set: { assigneeId: null }, $inc: { version: 1 } },
-  );
+// Members can remove themselves (leave). Only an owner can remove someone else.
+export async function removeMember(
+  workspaceId: string,
+  actorId: string,
+  targetUserId: string,
+): Promise<void> {
+  await withWorkspaceLock(workspaceId, async (session) => {
+    if (actorId !== targetUserId) await assertOwner(workspaceId, actorId, session);
+    const target = await WorkspaceMember.findOne({ workspaceId, userId: targetUserId }).session(
+      session,
+    );
+    if (!target) throw new AppError("NOT_FOUND", "Member not found");
+    if (target.role === "owner" && (await isLastOwner(workspaceId, session))) {
+      throw new AppError("FORBIDDEN", "Cannot remove the last owner");
+    }
+    await WorkspaceMember.deleteOne({ _id: target._id }, { session });
+    await revokeInvitesOf(workspaceId, targetUserId, session);
+    // Unassign tasks that pointed at the removed member so nothing dangles.
+    await Task.updateMany(
+      { workspaceId, assigneeId: targetUserId },
+      { $set: { assigneeId: null }, $inc: { version: 1 } },
+      { session },
+    );
+  });
 }

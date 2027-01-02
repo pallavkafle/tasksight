@@ -66,11 +66,11 @@ flowchart LR
 - AI responses are returned whole, not streamed. The web app shows a loading state while it waits.
 
 ## 4. Auth
-- **Access token:** 15 minutes, held in memory on the client, never in localStorage. `JWT_ACCESS_SECRET` must be at least 32 characters in production.
-- **Refresh token:** random 256-bit value stored as a sha256 hash with a family id, rotated on every refresh. The record keeps `previousTokenHash` and `previousUsedAt`. Lifetime comes from `REFRESH_TOKEN_TTL_DAYS` (default 14). Expired records are pruned on login, refresh, and logout; no more than 10 refresh-token records are retained per user.
+- **Access token:** 15 minutes, HS256 only, held in memory on the client, never in localStorage. It carries the session id (`sid`), and every request checks that the session still exists, so ending a session works at once. `JWT_ACCESS_SECRET` must be at least 32 characters in production.
+- **Sessions:** one `Session` record per signed-in device. The refresh cookie is `sid.secret`; only the SHA-256 hash of the secret is stored. A session ends after `REFRESH_TOKEN_TTL_DAYS` (default 14) without use and after `SESSION_MAX_DAYS` (default 90) in any case. A user keeps 10 sessions; signing in on another device ends the least recently used one. The record holds a short device name such as "Chrome on Windows", never the IP address or the full User-Agent. MongoDB deletes expired records.
 - **Cookie:** `refreshToken`, `HttpOnly`, `SameSite=Lax`, `Secure` in production, `Path=/api/auth`.
-- **Grace window:** `REFRESH_GRACE_SECONDS` (default 10). Only hashes are stored, so an old token cannot be re-issued. If the presented token is the previous one and was rotated within the window, rotate again in the same family and set a fresh cookie. Otherwise treat it as reuse: revoke the family and return 401. The window is measured between server-side rotation times, so a cold start that delays queued requests does not break it. Two requests that present the same cookie at the same instant can collide on the user document (a Mongoose version conflict). The server retries such a refresh up to 3 times, so the second request takes the grace-window path instead of failing with a 500.
-- **Passwords:** Argon2id via `@node-rs/argon2` with explicit parameters (`memoryCost` 19456 KiB, `timeCost` 2, `parallelism` 1). `node-argon2` defaults to 64 MiB per hash, too much for a 512 MB container. A semaphore caps concurrent hashes at 2. Refresh tokens are never hashed with Argon2.
+- **Refresh:** each refresh swaps the secret in one database write. The next secret is an HMAC of the old one, so tabs that send the same cookie together get the same new cookie. A secret that was replaced less than `REFRESH_GRACE_SECONDS` (default 10) ago gets the current cookie, which covers several tabs and lost replies. Any other old secret means the cookie was copied: the session ends for everyone who holds it.
+- **Passwords:** Argon2id via `@node-rs/argon2` with explicit parameters (`memoryCost` 19456 KiB, `timeCost` 2, `parallelism` 1). `node-argon2` defaults to 64 MiB per hash, too much for a 512 MB container. A semaphore caps concurrent hashes at 2. An unknown email goes through the same check, so the response time does not reveal which emails have accounts.
 - **Client refresh (single-flight):**
   - Trigger: a 401 with `code: "UNAUTHORIZED"` on a protected endpoint.
   - One refresh at a time; later 401s attach to the same promise.
@@ -78,7 +78,7 @@ flowchart LR
   - On success, replay each queued request once. A second 401 redirects to `/login`.
   - On rejection (the refresh call answers 401 or 403): clear the token, clear the TanStack Query cache, and the protected layout redirects to `/login`.
   - Network errors, 429 and 5xx do NOT log the user out. The request fails with a web-only `NETWORK` error and the user can retry. A replay that still returns 401 after a successful refresh also ends the session.
-  - After the app loads, call `GET /api/health` before the first refresh to wake the API; show the wake screen if it is slow. The wake screen appears after the first failed check, and a "did not respond" screen with a retry button appears after 90 seconds.
+  - After the app loads, call `GET /api/health` before the first refresh to wake the API; show the wake screen if it is slow. If checking the session then fails with anything but a 401, show the same retry screen instead of the login page. The wake screen appears after the first failed check, and a "did not respond" screen with a retry button appears after 90 seconds.
   - Scope is per tab. The server grace window covers simultaneous tabs.
 
 ## 5. API contract
@@ -89,41 +89,51 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 | `GET /health` | none | 200 `{status:"ok", uptime, version}`. `version` comes from `APP_VERSION` (default `"0.0.0"`). Exempt from rate limiting | n/a |
 | `POST /auth/register` | `{name, email, password}` (password 8 to 128 chars) | 201 `{accessToken, user:{id,name,email}}` plus refresh cookie. Also creates a personal workspace named "My Workspace" with the new user as owner | 400, 409 email exists, 429 |
 | `POST /auth/login` | `{email, password}` | 200 same body plus cookie | 401 invalid credentials, 429 |
-| `POST /auth/refresh` | cookie only | 200 `{accessToken, user}`, cookie rotated | 401 invalid, or reused outside the grace window |
+| `POST /auth/refresh` | cookie only | 200 `{accessToken, user}`, cookie rotated | 401 invalid, expired, or an old cookie used again |
 | `POST /auth/logout` | cookie | 204, cookie cleared | n/a |
 | `GET /auth/me` | `Authorization: Bearer` | 200 `{user}` | 401 |
+| `POST /auth/change-password` | `{currentPassword, newPassword}` + Bearer | 204. Every other device is signed out | 400 also for a wrong current password (401 would mean the session is over), 401, 409 changed elsewhere at the same time, 429 |
+| `GET /auth/sessions` | Bearer | 200 `{sessions:[{id,device,createdAt,lastUsedAt,current}]}`, own devices only | 401 |
+| `DELETE /auth/sessions/:sessionId` | Bearer, own only | 204, that device is signed out on its next request | 401, 404 |
+| `POST /auth/sessions/revoke-others` | Bearer | 204, every other device is signed out | 401 |
 | `GET /workspaces` | `Authorization: Bearer` | 200 `{workspaces:[{id,name,ownerId}]}` | 401 |
 | `POST /workspaces` | `{name}` + Bearer | 201 `{workspace:{id,name,ownerId}}` | 400, 401 |
 | `GET /workspaces/:workspaceId` | Bearer, any role | 200 `{workspace, members:[{userId,role,name,email}]}` | 401, 403, 404 |
-| `POST /workspaces/:workspaceId/members` | `{email, role}` + Bearer, owner | 204 | 400, 401, 403, 404, 409 |
 | `PATCH /workspaces/:workspaceId/members/:userId` | `{role}` + Bearer, owner | 204 | 400, 401, 403, 404 |
 | `DELETE /workspaces/:workspaceId/members/:userId` | Bearer, owner | 204 | 401, 403, 404 |
 | `DELETE /workspaces/:workspaceId/leave` | Bearer, any role | 204 | 401, 403, 404 |
+| `POST /workspaces/:workspaceId/invites` | `{role: member or viewer, label? (max 60)}` + Bearer, owner | 201 `{invite:{id,role,label,createdAt,expiresAt}, token}`. The token is shown only here | 400, 401, 403, 409 when 20 are open |
+| `GET /workspaces/:workspaceId/invites` | Bearer, owner | 200 `{invites:[...]}`, open invites only, never tokens | 401, 403, 404 |
+| `DELETE /workspaces/:workspaceId/invites/:inviteId` | Bearer, owner | 204, the link stops working | 401, 403, 404 |
+| `POST /invites/preview` | `{token}`, no sign-in | 200 `{workspaceName, inviterName, role, expiresAt}` | 400, 404 not valid any more, 429 |
+| `POST /invites/accept` | `{token}` + Bearer | 200 `{workspace}`. A repeat by the same person succeeds while they are still a member | 400, 401, 404 not valid any more, 409 already a member, 429 |
 | `GET /workspaces/:workspaceId/tasks` | Bearer, viewer+; query: status, priority, assigneeId, label, dueFrom, dueTo, sort, limit(1-100), cursor | 200 `{items:[Task], nextCursor}` | 400, 401, 403, 404 |
 | `POST /workspaces/:workspaceId/tasks` | `{title, ...}` + Bearer, member+ | 201 `{task}` | 400, 401, 403 |
 | `GET /workspaces/:workspaceId/tasks/:taskId` | Bearer, viewer+ | 200 `{task}` | 401, 403, 404 |
 | `PATCH /workspaces/:workspaceId/tasks/:taskId` | partial + Bearer, member+ | 200 `{task}` | 400, 401, 403, 404 |
 | `DELETE /workspaces/:workspaceId/tasks/:taskId` | Bearer, member+ | 204 | 401, 403, 404 |
-| `GET /workspaces/:workspaceId/tasks/stats` | Bearer, viewer+; query: `tz` (IANA name, default `UTC`) | 200 `{counts:{todo,in_progress,done}, total, completedByDay:[{date,count}] x7, completedLast7Days}` | 400, 401, 403, 404 |
-| `POST /ai/ask` | `{question (trim, 1 to 500 chars), workspaceId}` + Bearer; workspace member; top `ASK_TOP_K` (default 5) | 200 `text/plain; charset=utf-8`; raw answer, no JSON/SSE; sample answers set `X-Ask-From-Sample: true` | 400, 401, 403, 429, 500 |
+| `GET /workspaces/:workspaceId/tasks/stats` | Bearer, viewer+; query: `tz` (IANA name, default `UTC`) | 200 `{counts:{todo,in_progress,done}, total, overdue, dueThisWeek, completedByDay:[{date,count}] x7, completedLast7Days}` | 400, 401, 403, 404 |
+| `POST /ai/ask` | `{question (trim, 1 to 500 chars), workspaceId, tz? (IANA zone, default UTC)}` + Bearer; workspace member; top `ASK_TOP_K` (default 5) | 200 `text/plain; charset=utf-8`; raw answer, no JSON/SSE; sample answers set `X-Ask-From-Sample: true` | 400, 401, 403, 429, 500 |
 | `POST /ai/parse-task` | `{text (1 to 500 chars), tz? (IANA zone, default UTC), workspaceId?}` + Bearer | 200 `{task:{title,priority,dueDate (ISO at 12:00 UTC or null),labels[]}, fromSample}` | 400, 401, 403, 429, 500 |
 | `POST /ai/subtasks` | `{taskId, workspaceId}` + Bearer; workspace member or owner; task must belong to workspace | 200 `{subtasks:[{title,done:false}], fromSample}`; trimmed titles are 1-200 chars, invalid output is retried once, and suggestions are not saved or allowed to exceed 30 total | 400, 401, 403, 404, 429, 500 |
 | `POST /ai/agent/propose` | `{workspaceId, taskIds:[1..10]}` + Bearer; member+; every task must belong to the workspace | 201 `{proposal:{id,actions:[{id,taskId,tool,description,taskTitle,before,after}],expiresAt}, idempotencyKey}`; up to 10 actions, matching `DiffView`; stores target versions and before-snapshot but writes no tasks. TTL is `AGENT_PROPOSAL_TTL_MINUTES` (default 10) | 400, 401, 403, 404, 429, 500 |
 | `POST /ai/agent/approve` | `{proposalId, idempotencyKey}` + Bearer; member+ re-checked in the proposal's workspace | 200 `{alreadyApproved:false,appliedActionIds,staleActionIds}`; same-key repeat returns `{alreadyApproved:true}` without writes. Expired or preflight-stale proposals are marked expired and rejected with 409 before writes; a version race during apply skips and reports that action | 400, 401, 403, 404, 409 |
 | `GET /ai/usage` | Bearer; query: `days` (1-30, default 7) | 200 `{days, byFeature, total, quota:{limit,usedToday}}`; each metric has calls, failures, cacheHits, samples, tokensIn, tokensOut, estCost and p95LatencyMs. p95 uses nearest-rank over real model attempts, excluding cache/sample and quota/limiter/unavailable fallbacks | 400, 401, 429 |
 
-- **Task stats:** `GET /workspaces/:workspaceId/tasks/stats?tz=Area/City` returns counts by status, the total, and the number of tasks completed on each of the last 7 calendar days in the given time zone (zero-filled, oldest first), plus their sum. The route is registered before `/tasks/:taskId`. An invalid `tz` returns 400.
+- **Task stats:** `GET /workspaces/:workspaceId/tasks/stats?tz=Area/City` returns counts by status, the total, unfinished tasks due before today (`overdue`) and due within the next 7 days including today (`dueThisWeek`), and the number of tasks completed on each of the last 7 calendar days in the given time zone (zero-filled, oldest first), plus their sum. The route is registered before `/tasks/:taskId`. An invalid `tz` returns 400.
 - **Error shape:** `{ error: { code, message, details? } }`, with `details` as `Array<{ path: string, message: string }>` or omitted.
 - **Codes:** `VALIDATION_ERROR` 400, `PAYLOAD_TOO_LARGE` 413, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `RATE_LIMITED` 429, `INTERNAL` 500.
-- **User shape:** `{ id, name, email }`. A Mongoose `toJSON` transform maps `_id` to `id` and drops `passwordHash` and `refreshTokens`.
+- **AI errors:** when a feature has no sample answer, a reached daily limit or a provider rate limit returns `RATE_LIMITED`, and any other AI failure returns `INTERNAL`. Messages are fixed, so provider details are never sent.
+- **User shape:** `{ id, name, email }`. A Mongoose `toJSON` transform maps `_id` to `id` and drops `passwordHash`.
 - **Workspace shape:** `{ id, name, ownerId }`. `ownerId` is the User id string. `toJSON` maps `_id` → `id`.
 - **Workspace member shape:** `{ userId, role, name, email }`. `role` ∈ `owner | member | viewer`. `name` and `email` are joined from User.
-- **Roles:** `owner > member > viewer`. `requireRole(min)` allows `role >= min`. The last owner cannot demote themselves or leave (returns `FORBIDDEN`).
+- **Invites:** a link works once, for 7 days, and never grants `owner`. Only the SHA-256 hash of the 256-bit token is stored, and the token is sent in request bodies because URLs are logged. Unknown, used, expired and revoked links get the same answer. Accepting uses the link and creates the membership in one transaction. When an owner is demoted or removed, their open links are revoked.
+- **Roles:** `owner > member > viewer`. `requireRole(min)` allows `role >= min`. The last owner cannot demote themselves or leave (returns `FORBIDDEN`). Membership changes in one workspace run one at a time in a transaction (`db/workspaceLock.ts`), so two owners who leave at the same moment cannot leave it without an owner.
 - **Task shape:** `{ id, workspaceId, title, description, status, priority, dueDate, labels[], assigneeId, subtasks[], createdBy, version, embeddingStatus, completedAt, createdAt, updatedAt }`. `status` ∈ `todo | in_progress | done`; `priority` ∈ `low | medium | high`; `dueDate` and `assigneeId` nullable; `subtasks` capped at 30. Every successful task PATCH increments `version` atomically. `completedAt` is an ISO string or null. It is set when a task is created as `done` or moves to `done`, cleared when it leaves `done`, and stays null for tasks that were already done before the field existed.
 - **Task pagination:** cursor is base64url JSON `{v, i}` where `v` is the sort value (createdAt or dueDate with null-sentinel) and `i` is the `_id` tiebreak. Sort is 2-key (`sortVal`, `_id`) so pages never duplicate or skip. `null` dueDate sorts last in both directions.
 
 ## 6. Request pipeline (Express 5)
-Order: pino-http, helmet, cors, `/health`, rate limiter, `express.json({ limit: "100kb" })`, routes, 404 handler, error handler. The limiter sits before body parsing so throttled requests stay cheap. `/auth/*` and `/ai/*` get stricter limiters. Defaults: 600 requests per 15 minutes per IP overall and 300 for `/auth/*`; login and register share a stricter limiter that counts only failed attempts (10 per 15 minutes). `RATE_LIMIT_ENABLED=false` turns every limiter off (local development only). The default in-memory limiter store resets when Render spins down, which is acceptable for one instance.
+Order: pino-http, helmet, cors, `/health`, rate limiter, `express.json({ limit: "100kb" })`, routes, 404 handler, error handler. The limiter sits before body parsing so throttled requests stay cheap. `/auth/*` and `/ai/*` get stricter limiters. Defaults: 600 requests per 15 minutes per IP overall and 300 for `/auth/*`; login, register and change-password share a stricter limiter that counts only failed attempts (10 per 15 minutes). `/invites/*` allows 30 requests per 15 minutes per IP. `RATE_LIMIT_ENABLED=false` turns every limiter off (local development only). The default in-memory limiter store resets when Render spins down, which is acceptable for one instance.
 
 Validation: a Zod middleware parses `params`, `query` and `body` and stores the result on `req.valid` (typed). Express 5 makes `req.query` a read-only getter, so it is never assigned. Mongoose runs with strict schemas and `sanitizeFilter: true` for NoSQL operator injection.
 
@@ -131,15 +141,17 @@ Validation: a Zod middleware parses `params`, `query` and `body` and stores the 
 
 | Collection | Key fields |
 |---|---|
-| User | name, email (unique), passwordHash, refreshTokens[] (tokenHash, familyId, expiresAt, previousTokenHash, previousUsedAt) |
-| Workspace | name, ownerId |
+| User | name, email (unique), passwordHash. Records from v1 may still hold an unused refreshTokens[] |
+| Session | sid (unique), userId, currentHash, recent[] (hash, usedAt; last 5), device, createdAt, lastUsedAt, expiresAt (deleted automatically), maxExpiresAt |
+| Workspace | name, ownerId (who created it; permissions come from WorkspaceMember), membershipVersion |
 | WorkspaceMember | workspaceId, userId, role (`owner`, `member`, `viewer`) |
+| WorkspaceInvite | workspaceId, tokenHash (unique), role, label, createdBy, expiresAt, usedBy, usedAt, revokedAt. Deleted 30 days after expiry |
 | Task | workspaceId, title, description, status, priority, dueDate, labels[], assigneeId, subtasks[] (`{title, done}`, max 30), createdBy, version, embeddingStatus (`clean`, `dirty`), completedAt, timestamps |
 | RagChunk | workspaceId, sourceType, sourceId, text, embedding (768 floats), updatedAt |
 | AgentProposal | workspaceId, createdBy, actions[], targetVersions, expiresAt, idempotencyKey, status, snapshot |
 | AiLog | userId, workspaceId, feature, model, tokensIn, tokensOut, latencyMs, estCost (null when the model has no price), success, cacheHit, fromSample, errorCode. Never stores prompt or response text. workspaceId is nullable |
 
-Indexes: `{workspaceId, status}`, `{workspaceId, dueDate}`, `{workspaceId, completedAt}`, `User.refreshTokens.tokenHash`, `User.refreshTokens.previousTokenHash`, and one vector index on `RagChunk.embedding` with `workspaceId` and `sourceType` as filter fields. MongoDB has no row-level security, so isolation is enforced in code and inside every `$vectorSearch` filter. Subtasks are embedded and capped to avoid unbounded arrays and `$lookup`.
+Indexes: `{workspaceId, status}`, `{workspaceId, dueDate}`, `{workspaceId, completedAt}`, `Session.sid`, `Session.{userId, lastUsedAt}`, and one vector index on `RagChunk.embedding` with `workspaceId` and `sourceType` as filter fields. MongoDB has no row-level security, so isolation is enforced in code and inside every `$vectorSearch` filter. Subtasks are embedded and capped to avoid unbounded arrays and `$lookup`.
 
 Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second, 500 connections, and at most 3 search and vector indexes combined. A 768-float vector is 3,072 bytes.
 
@@ -147,9 +159,9 @@ Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second
 
 | Feature | Mechanism |
 |---|---|
-| Quick-add | Model returns JSON validated with Zod, one retry, confirm chip. On rate limit or parse failure the UI opens a pre-filled manual form |
+| Quick-add | Model returns JSON validated with Zod, one retry, confirm chip. On quota, rate limit, outage or parse failure the API returns an error, never a sample, and the UI opens the task form with the text the user typed |
 | Subtasks | Same pattern. The API returns suggestions; the user adds the ones they want to the task form, and they are saved as embedded checklist items when the task is saved |
-| Insight | Task-only vector search pre-filtered by workspaceId after membership check; plain-text answer; retain each `[task:<id>]` only when retrieved and confirmed to exist in that workspace |
+| Insight | Task-only vector search pre-filtered by workspaceId after membership check; status, priority, dates and assignee name are read live from the database for each match; it sees only the top matches, so it cannot give complete lists; plain-text answer; retain each `[task:<id>]` only when retrieved and confirmed to exist in that workspace |
 | Agent | Proposals only (section 9) |
 | Observability | Each call writes an `AiLog` row. The Usage page shows p95 latency and estimated cost per feature |
 
@@ -190,7 +202,7 @@ evals/results/       offline baseline and latest live comparison table
 Live comparisons call real providers and are separate from offline replay, which is what pull requests run. Groq is used only by the eval runner and is never selected by the production `getLlm()`. The runner uses an isolated in-memory database and stops when a provider reports rate limiting or paid usage, so a comparison can be partial; the latest live report says which providers finished. Agent cases are graded by the final database state, including whether unrelated tasks changed. Replay metrics describe recorded fixtures, not live model or vector-search quality. A model without a price is reported as unpriced, not as zero cost.
 
 ## 11. Testing approach
-- API tests use Vitest, Supertest and mongodb-memory-server, with the Mongo binary cached in CI.
+- API tests use Vitest, Supertest and mongodb-memory-server as a one-node replica set (transactions need one), with the Mongo binary cached in CI.
 - mongodb-memory-server cannot run `$vectorSearch`. Vector queries sit behind a repository interface; CI uses a fake, and real retrieval is tested locally against the dev Atlas cluster or `mongodb-atlas-local` (indexing lags by several seconds after seeding).
 
 ## 12. Deployment
@@ -209,4 +221,4 @@ Live comparisons call real providers and are separate from offline replay, which
 - The API is bundled with tsup for production. Render and Vercel are configured in `render.yaml` and `apps/web/vercel.json`.
 - Known gaps are tracked in `docs/internal/issues.md`; improvement ideas are in `docs/internal/improvements.md`.
 - Every model call goes through `getLlm()`, which handles caching, per-user quotas, rate limits, retries, sample fallbacks for supported features, and usage logging. Prices are in `llm/pricing.ts`; a model without a price gives `estCost: null`.
-- The API starts without `GEMINI_API_KEY`; supported AI features then return saved sample answers.
+- The API starts without `GEMINI_API_KEY`; subtasks and Insight then return saved sample answers, and quick add returns an error.

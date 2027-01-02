@@ -22,13 +22,16 @@ export const envSchema = z
     AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     AUTH_BRUTE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     AUTH_BRUTE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+    INVITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+    INVITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
     JWT_ACCESS_SECRET: z.string().default(""),
     TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(1),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(14),
+    SESSION_MAX_DAYS: z.coerce.number().int().positive().default(90),
     REFRESH_GRACE_SECONDS: z.coerce.number().int().nonnegative().default(10),
 
-    // LLM. The key is optional: without it every call returns the sample fallback.
+    // LLM. The key is optional: without it a call returns its saved sample, or fails if it has none.
     GEMINI_API_KEY: z.string().trim().default(""),
     GEMINI_TEXT_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
     GEMINI_FALLBACK_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),

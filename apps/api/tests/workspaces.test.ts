@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
 import { createApp } from "../src/app";
+import { addMember } from "./helpers/members";
 
 let app: Express;
 beforeEach(() => {
@@ -71,53 +72,54 @@ describe("workspaces: RBAC", () => {
     expect(res.body.error.code).toBe("FORBIDDEN");
   });
 
-  it("lets a viewer read but not add members or change roles", async () => {
+  it("lets a viewer read but not change roles or remove members", async () => {
     const owner = await makeUser("Owner");
     const viewer = await makeUser("Viewer");
-    const target = await makeUser("Target");
     const wsId = await makeWorkspace(owner.token);
 
-    await request(app)
-      .post(`/workspaces/${wsId}/members`)
-      .set("Authorization", `Bearer ${owner.token}`)
-      .send({ email: viewer.email, role: "viewer" })
-      .expect(204);
+    await addMember(wsId, viewer.email, "viewer");
 
     const read = await request(app)
       .get(`/workspaces/${wsId}`)
       .set("Authorization", `Bearer ${viewer.token}`);
     expect(read.status).toBe(200);
 
-    const addAttempt = await request(app)
-      .post(`/workspaces/${wsId}/members`)
+    const promote = await request(app)
+      .patch(`/workspaces/${wsId}/members/${viewer.id}`)
       .set("Authorization", `Bearer ${viewer.token}`)
-      .send({ email: target.email, role: "member" });
-    expect(addAttempt.status).toBe(403);
-    expect(addAttempt.body.error.code).toBe("FORBIDDEN");
+      .send({ role: "owner" });
+    const remove = await request(app)
+      .delete(`/workspaces/${wsId}/members/${owner.id}`)
+      .set("Authorization", `Bearer ${viewer.token}`);
+    for (const res of [promote, remove]) {
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("FORBIDDEN");
+    }
   });
 
   it("lets a member read but not manage members", async () => {
     const owner = await makeUser("Owner");
     const member = await makeUser("Member");
-    const target = await makeUser("Target");
     const wsId = await makeWorkspace(owner.token);
 
-    await request(app)
-      .post(`/workspaces/${wsId}/members`)
-      .set("Authorization", `Bearer ${owner.token}`)
-      .send({ email: member.email, role: "member" })
-      .expect(204);
+    await addMember(wsId, member.email, "member");
 
     const read = await request(app)
       .get(`/workspaces/${wsId}`)
       .set("Authorization", `Bearer ${member.token}`);
     expect(read.status).toBe(200);
 
-    const addAttempt = await request(app)
-      .post(`/workspaces/${wsId}/members`)
+    const promote = await request(app)
+      .patch(`/workspaces/${wsId}/members/${member.id}`)
       .set("Authorization", `Bearer ${member.token}`)
-      .send({ email: target.email, role: "viewer" });
-    expect(addAttempt.status).toBe(403);
+      .send({ role: "owner" });
+    const remove = await request(app)
+      .delete(`/workspaces/${wsId}/members/${owner.id}`)
+      .set("Authorization", `Bearer ${member.token}`);
+    for (const res of [promote, remove]) {
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("FORBIDDEN");
+    }
   });
 });
 
@@ -150,11 +152,7 @@ describe("workspaces: last-owner invariants", () => {
     const b = await makeUser("B");
     const wsId = await makeWorkspace(a.token);
 
-    await request(app)
-      .post(`/workspaces/${wsId}/members`)
-      .set("Authorization", `Bearer ${a.token}`)
-      .send({ email: b.email, role: "owner" })
-      .expect(204);
+    await addMember(wsId, b.email, "owner");
 
     const demote = await request(app)
       .patch(`/workspaces/${wsId}/members/${a.id}`)
@@ -177,37 +175,24 @@ describe("workspaces: cross-workspace isolation", () => {
     expect(res.status).toBe(403);
   });
 
-  it("rejects adding a non-existent email with NOT_FOUND", async () => {
+  it("has no way to add someone who did not accept an invite", async () => {
     const owner = await makeUser("Owner");
+    const other = await makeUser("Other");
     const wsId = await makeWorkspace(owner.token);
 
     const res = await request(app)
       .post(`/workspaces/${wsId}/members`)
       .set("Authorization", `Bearer ${owner.token}`)
-      .send({ email: "nobody@nowhere.test", role: "member" });
+      .send({ email: other.email, role: "member" });
     expect(res.status).toBe(404);
-    expect(res.body.error.code).toBe("NOT_FOUND");
-  });
 
-  it("rejects duplicate member with CONFLICT", async () => {
-    const owner = await makeUser("Owner");
-    const member = await makeUser("Member");
-    const wsId = await makeWorkspace(owner.token);
-
-    await request(app)
-      .post(`/workspaces/${wsId}/members`)
-      .set("Authorization", `Bearer ${owner.token}`)
-      .send({ email: member.email, role: "member" })
-      .expect(204);
-
-    const dup = await request(app)
-      .post(`/workspaces/${wsId}/members`)
-      .set("Authorization", `Bearer ${owner.token}`)
-      .send({ email: member.email, role: "member" });
-    expect(dup.status).toBe(409);
-    expect(dup.body.error.code).toBe("CONFLICT");
+    const list = await request(app)
+      .get("/workspaces")
+      .set("Authorization", `Bearer ${other.token}`);
+    expect(list.body.workspaces.map((w: { id: string }) => w.id)).not.toContain(wsId);
   });
 });
+
 describe("workspaces: invalid id params", () => {
   it("PATCH /members/abc returns 404", async () => {
     const owner = await makeUser("Owner");

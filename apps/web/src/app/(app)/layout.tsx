@@ -14,10 +14,11 @@ import {
   LogOut,
   MessageSquare,
   TrendingUp,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 type NavItem = { name: string; href: string; icon: LucideIcon };
 
@@ -30,6 +31,8 @@ const MANAGE_NAV: NavItem[] = [
   { name: "Members", href: "/members", icon: Users },
   { name: "Usage", href: "/usage", icon: TrendingUp },
 ];
+const ACCOUNT_NAV: NavItem = { name: "Account", href: "/account", icon: UserRound };
+// The phone bar has room for five. Account is in the header there.
 const NAV_ITEMS = [...MAIN_NAV, ...MANAGE_NAV];
 
 function initials(name: string): string {
@@ -101,7 +104,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
             Manage
           </p>
           <div className="space-y-0.5">
-            {MANAGE_NAV.map((item) => (
+            {[...MANAGE_NAV, ACCOUNT_NAV].map((item) => (
               <SideLink key={item.name} item={item} active={pathname === item.href} />
             ))}
           </div>
@@ -140,6 +143,14 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
           <WorkspaceSwitcher className="mx-2 min-w-0 flex-1" />
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            <Link
+              href={ACCOUNT_NAV.href}
+              aria-label="Account"
+              aria-current={pathname === ACCOUNT_NAV.href ? "page" : undefined}
+              className={buttonVariants({ variant: "ghost", size: "icon" })}
+            >
+              <ACCOUNT_NAV.icon className="h-4 w-4" />
+            </Link>
             <Button variant="ghost" size="icon" onClick={logout} aria-label="Sign out">
               <LogOut className="h-4 w-4" />
             </Button>

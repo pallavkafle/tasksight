@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fetchApi, fetchApiText, setAccessToken, setAuthFailureHandler } from "./api";
+import {
+  ApiError,
+  fetchApi,
+  fetchApiText,
+  isSessionOver,
+  setAccessToken,
+  setAuthFailureHandler,
+} from "./api";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -163,5 +170,41 @@ describe("API client", () => {
       code: "BAD_REQUEST",
       message: "Question is required",
     });
+  });
+});
+
+describe("isSessionOver", () => {
+  // The first answer is for /auth/me, the second for the refresh that follows a 401.
+  async function errorFrom(meStatus: number, refreshStatus = 200): Promise<unknown> {
+    const code = meStatus === 401 ? "UNAUTHORIZED" : meStatus === 429 ? "RATE_LIMITED" : "INTERNAL";
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse({ error: { code, message: "x" } }, meStatus))
+        .mockResolvedValueOnce(jsonResponse({}, refreshStatus)),
+    );
+    return fetchApi("/auth/me").catch((err: unknown) => err);
+  }
+
+  it("is true when the server rejects both the access token and the refresh cookie", async () => {
+    expect(isSessionOver(await errorFrom(401, 401))).toBe(true);
+  });
+
+  it.each([
+    [500, 200],
+    [429, 200],
+    [401, 500],
+    [401, 429],
+    [401, 403],
+  ])("is false for status %i followed by refresh status %i", async (me, refresh) => {
+    const onAuthFailure = vi.fn();
+    setAuthFailureHandler(onAuthFailure);
+    expect(isSessionOver(await errorFrom(me, refresh))).toBe(false);
+    expect(onAuthFailure).not.toHaveBeenCalled();
+  });
+
+  it("is false for an unexpected error", () => {
+    expect(isSessionOver(new Error("boom"))).toBe(false);
   });
 });

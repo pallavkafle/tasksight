@@ -3,7 +3,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { User, AuthResponse, MeResponse, Workspace, workspaceListSchema } from "@tasksight/shared";
-import { ApiError, fetchApi, setAccessToken, setAuthFailureHandler, waitForApi } from "./api";
+import {
+  ApiError,
+  fetchApi,
+  isSessionOver,
+  setAccessToken,
+  setAuthFailureHandler,
+  waitForApi,
+} from "./api";
 import { WakeScreen } from "@/components/wake-screen";
 
 const WORKSPACE_KEY = "tasksight.workspaceId";
@@ -91,8 +98,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await fetchApi<MeResponse>("/auth/me");
       setUser(data.user);
       await refreshWorkspaces();
-    } catch {
-      setUser(null);
+    } catch (err) {
+      if (isSessionOver(err)) setUser(null);
+      else setApiState("down"); // Offer a retry. The user may still be signed in.
     } finally {
       setIsLoading(false);
     }

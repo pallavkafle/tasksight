@@ -1,15 +1,24 @@
 import { Router, type Request, type Response } from "express";
 import {
+  changePasswordSchema,
   loginSchema,
   registerSchema,
+  type ChangePasswordInput,
   type LoginInput,
   type RegisterInput,
 } from "@tasksight/shared";
 import { env } from "../config/env";
 import { AppError } from "../errors/AppError";
+import { objectIdParam } from "../middleware/param";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import * as service from "../modules/auth/service";
+import {
+  endOtherSessions,
+  endSession,
+  endSessionById,
+  listSessions,
+} from "../modules/auth/sessions";
 
 const COOKIE_NAME = "refreshToken";
 const COOKIE_PATH = "/api/auth";
@@ -35,13 +44,13 @@ function readRefreshCookie(req: Request): string {
 export const authRouter = Router();
 
 authRouter.post("/auth/register", validateBody(registerSchema), async (req, res) => {
-  const result = await service.register(req.valid?.body as RegisterInput);
+  const result = await service.register(req.valid?.body as RegisterInput, req.get("user-agent"));
   setRefreshCookie(res, result.refreshCookie.value, result.refreshCookie.expiresAt);
   res.status(201).json(result.body);
 });
 
 authRouter.post("/auth/login", validateBody(loginSchema), async (req, res) => {
-  const result = await service.login(req.valid?.body as LoginInput);
+  const result = await service.login(req.valid?.body as LoginInput, req.get("user-agent"));
   setRefreshCookie(res, result.refreshCookie.value, result.refreshCookie.expiresAt);
   res.status(200).json(result.body);
 });
@@ -54,11 +63,36 @@ authRouter.post("/auth/refresh", async (req, res) => {
 
 authRouter.post("/auth/logout", async (req, res) => {
   const raw = req.cookies?.[COOKIE_NAME];
-  if (typeof raw === "string" && raw.length > 0) await service.logout(raw);
+  if (typeof raw === "string" && raw.length > 0) await endSession(raw);
   res.clearCookie(COOKIE_NAME, { path: COOKIE_PATH });
   res.status(204).end();
 });
 
 authRouter.get("/auth/me", requireAuth, (req, res) => {
   res.status(200).json({ user: req.user });
+});
+
+authRouter.post(
+  "/auth/change-password",
+  requireAuth,
+  validateBody(changePasswordSchema),
+  async (req, res) => {
+    const input = req.valid?.body as ChangePasswordInput;
+    await service.changePassword(req.user!.id, req.sessionId!, input);
+    res.status(204).end();
+  },
+);
+
+authRouter.get("/auth/sessions", requireAuth, async (req, res) => {
+  res.status(200).json({ sessions: await listSessions(req.user!.id, req.sessionId!) });
+});
+
+authRouter.post("/auth/sessions/revoke-others", requireAuth, async (req, res) => {
+  await endOtherSessions(req.user!.id, req.sessionId!);
+  res.status(204).end();
+});
+
+authRouter.delete("/auth/sessions/:sessionId", requireAuth, async (req, res) => {
+  await endSessionById(req.user!.id, objectIdParam(req, "sessionId"));
+  res.status(204).end();
 });

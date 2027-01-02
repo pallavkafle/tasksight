@@ -24,6 +24,17 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password").max(128),
+    newPassword: passwordSchema,
+  })
+  .refine((input) => input.newPassword !== input.currentPassword, {
+    path: ["newPassword"],
+    message: "Choose a different password",
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 // The only user fields the API ever returns (never _id, passwordHash, refreshTokens).
 export const userSchema = z.object({
   id: z.string(),
@@ -42,6 +53,20 @@ export type AuthResponse = z.infer<typeof authResponseSchema>;
 // Response of GET /auth/me.
 export const meResponseSchema = z.object({ user: userSchema });
 export type MeResponse = z.infer<typeof meResponseSchema>;
+
+// One signed-in device.
+export const sessionSchema = z.object({
+  id: z.string(),
+  device: z.string(),
+  createdAt: z.string(),
+  lastUsedAt: z.string(),
+  current: z.boolean(),
+});
+export type Session = z.infer<typeof sessionSchema>;
+
+// Response of GET /auth/sessions.
+export const sessionListSchema = z.object({ sessions: z.array(sessionSchema) });
+export type SessionList = z.infer<typeof sessionListSchema>;
 
 // Response of GET /health.
 export const healthResponseSchema = z.object({

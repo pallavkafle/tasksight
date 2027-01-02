@@ -1,232 +1,115 @@
+import mongoose from "mongoose";
 import type {
   AuthResponse,
+  ChangePasswordInput,
   LoginInput,
   RegisterInput,
   User as UserResponse,
 } from "@tasksight/shared";
-import { env } from "../../config/env";
 import { AppError } from "../../errors/AppError";
-import { logger } from "../../logger";
 import { User, type UserDoc } from "../../models/User";
-import { Workspace } from "../../models/Workspace";
-import { WorkspaceMember } from "../../models/WorkspaceMember";
+import { createWithOwner } from "../workspaces/service";
 import { hashPassword, verifyPassword } from "./argon";
-import { generateRefreshToken, hashRefreshToken, signAccessToken } from "./tokens";
-
-export interface RefreshCookie {
-  value: string;
-  expiresAt: Date;
-}
+import {
+  endOldestSessions,
+  endOtherSessions,
+  endSession,
+  refreshSession,
+  startSession,
+  type RefreshCookie,
+  type StartedSession,
+} from "./sessions";
+import { signAccessToken } from "./tokens";
 
 export interface AuthResult {
   body: AuthResponse;
   refreshCookie: RefreshCookie;
 }
 
-const MAX_REFRESH_TOKENS = 10;
+// A hash of a random password nobody knows, made with the settings in argon.ts. Checking it for an
+// unknown email takes as long as a real check, so the response time does not reveal accounts.
+const UNKNOWN_USER_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$EdJpcRbxwgcm8oGG2nwGAg$QysCT83FdITl+TCqMkIwTaHnkV1GBeoc8aIH5+Fqcrk";
 
 function toUser(doc: UserDoc): UserResponse {
   return { id: doc.id, name: doc.name, email: doc.email };
 }
 
-function activeRefreshTokens(tokens: UserDoc["refreshTokens"], now: Date) {
-  return tokens
-    .filter((token) => token.expiresAt.getTime() > now.getTime())
-    .map((token) => ({
-      tokenHash: token.tokenHash,
-      familyId: token.familyId,
-      expiresAt: token.expiresAt,
-      previousTokenHash: token.previousTokenHash ?? null,
-      previousUsedAt: token.previousUsedAt ?? null,
-    }))
-    .slice(-MAX_REFRESH_TOKENS);
+async function authResult(doc: UserDoc, session: StartedSession): Promise<AuthResult> {
+  const accessToken = await signAccessToken(doc.id, session.sid);
+  return { body: { accessToken, user: toUser(doc) }, refreshCookie: session.cookie };
 }
 
-async function rollbackRegistration(userId: string): Promise<void> {
-  const results = await Promise.allSettled([
-    WorkspaceMember.deleteMany({ userId }),
-    Workspace.deleteMany({ ownerId: userId }),
-    User.deleteOne({ _id: userId }),
-  ]);
-
-  for (const result of results) {
-    if (result.status === "rejected") {
-      logger.error({ err: result.reason, userId }, "Failed to roll back registration");
-    }
-  }
-}
-
-export async function register(input: RegisterInput): Promise<AuthResult> {
+export async function register(
+  input: RegisterInput,
+  userAgent: string | undefined,
+): Promise<AuthResult> {
   const existing = await User.findOne({ email: input.email });
   if (existing) throw new AppError("CONFLICT", "Email already registered");
 
+  const { name, email } = input;
   const passwordHash = await hashPassword(input.password);
-  const pair = generateRefreshToken();
 
-  let doc: UserDoc;
   try {
-    doc = await User.create({
-      name: input.name,
-      email: input.email,
-      passwordHash,
-      refreshTokens: [
-        {
-          tokenHash: pair.hash,
-          familyId: pair.familyId,
-          expiresAt: pair.expiresAt,
-          previousTokenHash: null,
-          previousUsedAt: null,
-        },
-      ],
+    // One transaction, so a failure never leaves an account without its workspace.
+    const { user, session } = await mongoose.connection.transaction(async (dbSession) => {
+      const user = new User({ name, email, passwordHash });
+      await user.save({ session: dbSession });
+      await createWithOwner(user.id, "My Workspace", dbSession);
+      return { user, session: await startSession(user.id, userAgent, dbSession) };
     });
+    return await authResult(user, session);
   } catch (err) {
     if ((err as { code?: number }).code === 11000) {
       throw new AppError("CONFLICT", "Email already registered");
     }
     throw err;
   }
-
-  try {
-    const workspace = await Workspace.create({ name: "My Workspace", ownerId: doc.id });
-    await WorkspaceMember.create({ workspaceId: workspace._id, userId: doc.id, role: "owner" });
-
-    const accessToken = await signAccessToken(doc.id);
-    return {
-      body: { accessToken, user: toUser(doc) },
-      refreshCookie: { value: pair.raw, expiresAt: pair.expiresAt },
-    };
-  } catch (err) {
-    await rollbackRegistration(doc.id);
-    throw err;
-  }
 }
 
-export async function login(input: LoginInput): Promise<AuthResult> {
+export async function login(input: LoginInput, userAgent: string | undefined): Promise<AuthResult> {
   const doc = await User.findOne({ email: input.email }).select("+passwordHash");
-  if (!doc?.passwordHash) throw new AppError("UNAUTHORIZED", "Invalid credentials");
+  const ok = await verifyPassword(doc?.passwordHash ?? UNKNOWN_USER_HASH, input.password);
+  if (!doc || !ok) throw new AppError("UNAUTHORIZED", "Invalid credentials");
 
-  const ok = await verifyPassword(doc.passwordHash, input.password);
-  if (!ok) throw new AppError("UNAUTHORIZED", "Invalid credentials");
-
-  const pair = generateRefreshToken();
-  const now = new Date();
-  const nextTokens = [
-    ...activeRefreshTokens(doc.refreshTokens, now),
-    {
-      tokenHash: pair.hash,
-      familyId: pair.familyId,
-      expiresAt: pair.expiresAt,
-      previousTokenHash: null,
-      previousUsedAt: null,
-    },
-  ].slice(-MAX_REFRESH_TOKENS);
-  doc.set("refreshTokens", nextTokens);
-  await doc.save();
-
-  const accessToken = await signAccessToken(doc.id);
-  return {
-    body: { accessToken, user: toUser(doc) },
-    refreshCookie: { value: pair.raw, expiresAt: pair.expiresAt },
-  };
+  const session = await startSession(doc.id, userAgent);
+  // The password may have changed since it was checked. changePassword saves the new one before it
+  // ends the sessions, so a sign-in with the old one is caught either here or there.
+  if (!(await User.exists({ _id: doc._id, passwordHash: doc.passwordHash }))) {
+    await endSession(session.cookie.value);
+    throw new AppError("UNAUTHORIZED", "Invalid credentials");
+  }
+  await endOldestSessions(doc.id);
+  return authResult(doc, session);
 }
 
-// Two requests with the same cookie can race, and the second save then fails with a Mongoose
-// VersionError. Retrying lets it take the grace-window path instead of returning a 500.
+/** Keeps the session that made the change and ends all the others. */
+export async function changePassword(
+  userId: string,
+  currentSid: string,
+  input: ChangePasswordInput,
+): Promise<void> {
+  const doc = await User.findById(userId).select("+passwordHash");
+  if (!doc || !(await verifyPassword(doc.passwordHash, input.currentPassword))) {
+    throw new AppError("VALIDATION_ERROR", "Invalid request body", [
+      { path: "currentPassword", message: "This is not your current password" },
+    ]);
+  }
+
+  const passwordHash = await hashPassword(input.newPassword);
+  const { modifiedCount } = await User.updateOne(
+    { _id: userId, passwordHash: doc.passwordHash },
+    { $set: { passwordHash } },
+  );
+  if (modifiedCount === 0) {
+    throw new AppError("CONFLICT", "The password was just changed somewhere else");
+  }
+  await endOtherSessions(userId, currentSid);
+}
+
 export async function refresh(rawFromCookie: string): Promise<AuthResult> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await refreshOnce(rawFromCookie);
-    } catch (err) {
-      const isVersionConflict = err instanceof Error && err.name === "VersionError";
-      if (!isVersionConflict || attempt >= 3) throw err;
-    }
-  }
-}
-
-async function refreshOnce(rawFromCookie: string): Promise<AuthResult> {
-  const hash = hashRefreshToken(rawFromCookie);
-  const now = new Date();
-
-  const doc =
-    (await User.findOne({ "refreshTokens.tokenHash": hash })) ??
-    (await User.findOne({ "refreshTokens.previousTokenHash": hash }));
-  if (!doc) throw new AppError("UNAUTHORIZED", "Invalid refresh token");
-
-  const current = doc.refreshTokens.find((t) => t.tokenHash === hash);
-  if (current) {
-    if (current.expiresAt.getTime() <= now.getTime()) {
-      doc.set("refreshTokens", activeRefreshTokens(doc.refreshTokens, now));
-      await doc.save();
-      throw new AppError("UNAUTHORIZED", "Refresh token expired");
-    }
-    const pair = generateRefreshToken();
-    const nextTokens = [
-      ...activeRefreshTokens(doc.refreshTokens, now).filter((t) => t.tokenHash !== hash),
-      {
-        tokenHash: pair.hash,
-        familyId: current.familyId,
-        expiresAt: pair.expiresAt,
-        previousTokenHash: hash,
-        previousUsedAt: now,
-      },
-    ].slice(-MAX_REFRESH_TOKENS);
-    doc.set("refreshTokens", nextTokens);
-    await doc.save();
-    const accessToken = await signAccessToken(doc.id);
-    return {
-      body: { accessToken, user: toUser(doc) },
-      refreshCookie: { value: pair.raw, expiresAt: pair.expiresAt },
-    };
-  }
-
-  const prevMatches = doc.refreshTokens.filter((t) => t.previousTokenHash === hash);
-  if (prevMatches.length === 0) throw new AppError("UNAUTHORIZED", "Invalid refresh token");
-
-  const graceMs = env.REFRESH_GRACE_SECONDS * 1000;
-  const expired = prevMatches.some(
-    (t) => !t.previousUsedAt || now.getTime() - t.previousUsedAt.getTime() > graceMs,
-  );
-  if (expired) {
-    const familyIds = new Set(prevMatches.map((t) => t.familyId));
-    doc.set(
-      "refreshTokens",
-      activeRefreshTokens(doc.refreshTokens, now).filter((t) => !familyIds.has(t.familyId)),
-    );
-    await doc.save();
-    throw new AppError("UNAUTHORIZED", "Refresh token reuse detected");
-  }
-
-  const familyId = prevMatches[0]!.familyId;
-  const pair = generateRefreshToken();
-  const nextTokens = [
-    ...activeRefreshTokens(doc.refreshTokens, now),
-    {
-      tokenHash: pair.hash,
-      familyId,
-      expiresAt: pair.expiresAt,
-      previousTokenHash: hash,
-      previousUsedAt: now,
-    },
-  ].slice(-MAX_REFRESH_TOKENS);
-  doc.set("refreshTokens", nextTokens);
-  await doc.save();
-
-  const accessToken = await signAccessToken(doc.id);
-  return {
-    body: { accessToken, user: toUser(doc) },
-    refreshCookie: { value: pair.raw, expiresAt: pair.expiresAt },
-  };
-}
-
-export async function logout(rawFromCookie: string): Promise<void> {
-  const hash = hashRefreshToken(rawFromCookie);
-  const doc = await User.findOne({ "refreshTokens.tokenHash": hash });
-  if (!doc) return;
-  const entry = doc.refreshTokens.find((t) => t.tokenHash === hash);
-  if (!entry) return;
-  doc.set(
-    "refreshTokens",
-    activeRefreshTokens(doc.refreshTokens, new Date()).filter((t) => t.familyId !== entry.familyId),
-  );
-  await doc.save();
+  const session = await refreshSession(rawFromCookie);
+  const doc = await User.findById(session.userId);
+  if (!doc) throw new AppError("UNAUTHORIZED", "User no longer exists");
+  return authResult(doc, session);
 }

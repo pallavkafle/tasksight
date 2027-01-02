@@ -4,8 +4,9 @@ let inMemoryToken: string | null = null;
 let refreshPromise: Promise<RefreshOutcome> | null = null;
 let authFailureHandler: (() => void) | null = null;
 
-// "ok": a new access token. "rejected": the server says the session is over (401 or 403).
-// "unreachable": network error, 429 or 5xx. That does not prove the session is over.
+// "ok": a new access token. "rejected": the server says the session is over (401).
+// "unreachable": anything else. That does not prove the session is over. The API never answers
+// a refresh with 403, so a 403 comes from something in front of it.
 type RefreshOutcome =
   { status: "ok"; token: string } | { status: "rejected" } | { status: "unreachable" };
 
@@ -40,6 +41,11 @@ export class ApiError extends Error {
     this.code = code;
     this.details = details;
   }
+}
+
+// Only a 401 proves that the user has to sign in again.
+export function isSessionOver(err: unknown): boolean {
+  return err instanceof ApiError && err.code === "UNAUTHORIZED";
 }
 
 function isAuthEndpoint(endpoint: string): boolean {
@@ -143,7 +149,7 @@ function handleRefresh(): Promise<RefreshOutcome> {
         credentials: "include",
       });
 
-      if (res.status === 401 || res.status === 403) return { status: "rejected" };
+      if (res.status === 401) return { status: "rejected" };
       if (!res.ok) return { status: "unreachable" };
 
       const data = (await res.json()) as AuthResponse;

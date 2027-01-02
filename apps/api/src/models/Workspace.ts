@@ -3,7 +3,10 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from "mong
 const workspaceSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 80 },
+    // Who created the workspace. Permissions come from WorkspaceMember, never from this field.
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    // Raised by every membership change so that two changes at once conflict (see workspaceLock.ts).
+    membershipVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,

@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from "./errors/handler";
 import { healthRouter } from "./routes/health";
 import { authRouter } from "./routes/auth";
 import { workspaceRouter } from "./routes/workspaces";
+import { inviteRouter } from "./routes/invites";
 import { taskRouter } from "./routes/tasks";
 import { aiRouter } from "./routes/ai";
 
@@ -74,7 +75,7 @@ export function createApp() {
     });
     app.use("/auth", authLimiter);
 
-    // Strict: only login + register (brute-force targets)
+    // Strict: where passwords can be guessed
     const bruteLimiter = rateLimit({
       windowMs: env.AUTH_BRUTE_LIMIT_WINDOW_MS,
       limit: env.AUTH_BRUTE_LIMIT_MAX,
@@ -86,10 +87,22 @@ export function createApp() {
     });
     app.use("/auth/login", bruteLimiter);
     app.use("/auth/register", bruteLimiter);
+    app.use("/auth/change-password", bruteLimiter);
+
+    const inviteLimiter = rateLimit({
+      windowMs: env.INVITE_RATE_LIMIT_WINDOW_MS,
+      limit: env.INVITE_RATE_LIMIT_MAX,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      handler: (_req, _res, next) =>
+        next(new AppError("RATE_LIMITED", "Too many invite requests, try again later")),
+    });
+    app.use("/invites", inviteLimiter);
   }
 
   app.use(authRouter);
   app.use(workspaceRouter);
+  app.use(inviteRouter);
   app.use(taskRouter);
 
   if (env.RATE_LIMIT_ENABLED === "true") {

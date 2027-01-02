@@ -47,12 +47,12 @@ Last updated 2026-11-30. IDs never change. Severity: H high, M medium, L low. "C
 | A-08 | Task `version` not atomic | M | Closed (atomic increment; concurrent PATCH test) |
 | A-09 | Assignee need not be a workspace member | M | Closed (unreviewed, #24) |
 | A-10 | Bad `userId` in `/members/:userId` returned 500 | M | Closed (unreviewed, #24) |
-| A-11 | `Workspace.ownerId` goes stale | L | Open |
-| A-12 | Last-owner check can be raced | L | Open |
+| A-11 | `Workspace.ownerId` goes stale | L | Closed (it records the creator only; documented in the model) |
+| A-12 | Last-owner check can be raced | L | Closed (membership changes run one at a time in a transaction, with race tests) |
 | A-13 | Task list sorts in memory | L | Open |
 | A-14 | Cast errors and oversized JSON return 500 | L | Closed (H1) |
 | A-15 | `/health` has no `no-store` | L | Closed (H1) |
-| A-16 | `jwtVerify` does not pin HS256; login timing leak; argon prefix dispatch not implemented | L | Open |
+| A-16 | `jwtVerify` does not pin HS256; login timing leak; argon prefix dispatch not implemented | L | Open (HS256 and login timing fixed with the session records; prefix dispatch is not needed while there is one hash type) |
 | A-17 | `req.valid` typed `unknown`; dead `Task.toJSON`; `getDetail` over-fetches; `console.log` in `connect.ts` | L | Open |
 | A-18 | `.env.example` is incomplete | L | Closed (H1) |
 | A-19 | Test gaps: expired refresh token, Secure cookie flag | M | Open (other gaps closed by #24, A2, A3) |

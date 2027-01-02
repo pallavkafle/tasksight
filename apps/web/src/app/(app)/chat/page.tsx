@@ -12,13 +12,6 @@ import { Badge } from "@/components/ui/badge";
 
 type Message = { role: "user" | "assistant"; content: string; fromSample?: boolean };
 
-const SUGGESTIONS = [
-  "What is overdue?",
-  "What is due this week?",
-  "What did I finish this week?",
-  "What should I work on next?",
-];
-
 export default function ChatPage() {
   const { workspaceId } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -41,7 +34,11 @@ export default function ChatPage() {
     try {
       const response = await fetchApiText("/ai/ask", {
         method: "POST",
-        body: JSON.stringify({ workspaceId, question: text }),
+        body: JSON.stringify({
+          workspaceId,
+          question: text,
+          tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
       });
       const isSample = response.headers.get("X-Ask-From-Sample") === "true";
       setMessages((prev) => [
@@ -94,19 +91,11 @@ export default function ChatPage() {
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {messages.length === 0 && (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-              <p className="text-sm text-muted-foreground">Try asking</p>
-              <div className="flex max-w-md flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => void send(s)}
-                    className="rounded-full border bg-popover px-3 py-1 text-xs font-medium transition-colors hover:border-primary/50 hover:text-primary"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+              <p className="max-w-md text-sm text-muted-foreground">
+                Ask about a task or topic, for example &quot;Is the pricing table finished?&quot;
+                Insight reads the closest matching tasks, not all of them. For everything overdue or
+                due this week, use the Dashboard.
+              </p>
             </div>
           )}
 

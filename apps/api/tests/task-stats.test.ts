@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
+import mongoose from "mongoose";
 import { createApp } from "../src/app";
+import { addMember } from "./helpers/members";
+import { Task } from "../src/models/Task";
+import { getTaskStats } from "../src/modules/tasks/stats";
 
 let app: Express;
 beforeEach(() => {
@@ -149,11 +153,7 @@ describe("GET /workspaces/:id/tasks/stats", () => {
   it("lets a viewer read the stats", async () => {
     const owner = await ownerAndWs();
     const viewer = await makeUser();
-    await request(app)
-      .post(`/workspaces/${owner.wsId}/members`)
-      .set("Authorization", `Bearer ${owner.token}`)
-      .send({ email: viewer.email, role: "viewer" })
-      .expect(204);
+    await addMember(owner.wsId, viewer.email, "viewer");
     const res = await getStats(viewer.token, owner.wsId);
     expect(res.status).toBe(200);
   });
@@ -170,5 +170,48 @@ describe("GET /workspaces/:id/tasks/stats", () => {
 
     const own = await getStats(a.token, a.wsId);
     expect(own.body.total).toBe(1);
+  });
+});
+
+describe("overdue and due this week", () => {
+  const NOW = new Date("2027-01-10T20:00:00Z"); // already 11 January in Kathmandu
+
+  async function seed(tasks: { day: number | null; status?: string }[]) {
+    const workspaceId = new mongoose.Types.ObjectId().toString();
+    await Task.insertMany(
+      tasks.map(({ day, status }) => ({
+        workspaceId,
+        createdBy: new mongoose.Types.ObjectId(),
+        title: "t",
+        status: status ?? "todo",
+        dueDate: day === null ? null : new Date(Date.UTC(2027, 0, day, 12)),
+      })),
+    );
+    return workspaceId;
+  }
+
+  it("counts unfinished tasks by due day, in the requested time zone", async () => {
+    const wsId = await seed([
+      { day: 9 },
+      { day: 9, status: "done" },
+      { day: 10, status: "in_progress" },
+      { day: 11, status: "done" },
+      { day: 16 },
+      { day: 17 },
+      { day: 18 },
+      { day: null },
+    ]);
+    // Today is the 10th: late is the 9th, this week is the 10th to the 16th.
+    expect(await getTaskStats(wsId, "UTC", NOW)).toMatchObject({ overdue: 1, dueThisWeek: 2 });
+    // Today is the 11th: late is the 9th and 10th, this week is the 11th to the 17th.
+    expect(await getTaskStats(wsId, "Asia/Kathmandu", NOW)).toMatchObject({
+      overdue: 2,
+      dueThisWeek: 2,
+    });
+  });
+
+  it("counts every task, beyond the 300 the browser loads", async () => {
+    const wsId = await seed(Array.from({ length: 305 }, () => ({ day: 9 })));
+    expect((await getTaskStats(wsId, "UTC", NOW)).overdue).toBe(305);
   });
 });

@@ -90,9 +90,9 @@ cp apps/api/.env.example apps/api/.env
 
 Required for the API: `MONGODB_URI`. Authentication also needs `JWT_ACCESS_SECRET`; production requires at least 32 characters. Set `CORS_ORIGIN` to the web app's origin when deploying. On Vercel, set `API_ORIGIN` to the API origin.
 
-The API environment names that are optional or have defaults are: `NODE_ENV`, `PORT`, `CORS_ORIGIN`, `APP_VERSION`, `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_ENABLED`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`, `AUTH_BRUTE_LIMIT_MAX`, `AUTH_BRUTE_LIMIT_WINDOW_MS`, `TRUST_PROXY_HOPS`, `REFRESH_TOKEN_TTL_DAYS`, `REFRESH_GRACE_SECONDS`, `GEMINI_API_KEY`, `GEMINI_TEXT_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_EMBED_MODEL`, `EVAL_GEMMA_MODEL`, `GROQ_API_KEY`, `EVAL_GROQ_MODEL`, `EMBED_DIMENSIONS`, `VECTOR_INDEX_NAME`, `ASK_TOP_K`, `EMBED_WORKER_ENABLED`, `EMBED_WORKER_INTERVAL_MS`, `EMBED_LEASE_SECONDS`, `LLM_TEXT_RPM`, `LLM_TEXT_RPD`, `LLM_FALLBACK_RPM`, `LLM_FALLBACK_RPD`, `LLM_EMBED_RPM`, `LLM_EMBED_RPD`, `LLM_RETRY_ATTEMPTS`, `LLM_RETRY_BASE_MS`, `LLM_CACHE_TTL_SECONDS`, `LLM_CACHE_MAX_ENTRIES`, `LLM_USER_DAILY_QUOTA`, `AI_RATE_LIMIT_MAX`, `AI_RATE_LIMIT_WINDOW_MS`, and `AGENT_PROPOSAL_TTL_MINUTES`.
+The API environment names that are optional or have defaults are: `NODE_ENV`, `PORT`, `CORS_ORIGIN`, `APP_VERSION`, `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_ENABLED`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`, `AUTH_BRUTE_LIMIT_MAX`, `AUTH_BRUTE_LIMIT_WINDOW_MS`, `INVITE_RATE_LIMIT_MAX`, `INVITE_RATE_LIMIT_WINDOW_MS`, `TRUST_PROXY_HOPS`, `REFRESH_TOKEN_TTL_DAYS`, `SESSION_MAX_DAYS`, `REFRESH_GRACE_SECONDS`, `GEMINI_API_KEY`, `GEMINI_TEXT_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_EMBED_MODEL`, `EVAL_GEMMA_MODEL`, `GROQ_API_KEY`, `EVAL_GROQ_MODEL`, `EMBED_DIMENSIONS`, `VECTOR_INDEX_NAME`, `ASK_TOP_K`, `EMBED_WORKER_ENABLED`, `EMBED_WORKER_INTERVAL_MS`, `EMBED_LEASE_SECONDS`, `LLM_TEXT_RPM`, `LLM_TEXT_RPD`, `LLM_FALLBACK_RPM`, `LLM_FALLBACK_RPD`, `LLM_EMBED_RPM`, `LLM_EMBED_RPD`, `LLM_RETRY_ATTEMPTS`, `LLM_RETRY_BASE_MS`, `LLM_CACHE_TTL_SECONDS`, `LLM_CACHE_MAX_ENTRIES`, `LLM_USER_DAILY_QUOTA`, `AI_RATE_LIMIT_MAX`, `AI_RATE_LIMIT_WINDOW_MS`, and `AGENT_PROPOSAL_TTL_MINUTES`.
 
-With `GEMINI_API_KEY` empty, quick add, subtasks, and Insight use saved sample answers. Agent proposals need a provider key.
+With `GEMINI_API_KEY` empty, quick add opens the task form with your text, and subtasks and Insight use saved sample answers. Agent proposals need a provider key.
 
 ### Atlas Vector Search index
 
@@ -159,7 +159,8 @@ docs/            Project guides and internal lists
 
 ## Limitations and next steps
 
-- Insight searches task data, not comments.
+- Insight searches task data, not comments. It reads only the closest matches, so it cannot list or count every task.
+- Insight sends the matching tasks, including assignee names, to Gemini.
 - Insight returns plain text and does not stream responses.
 - Web tests cover helper and client behavior; there is no browser-level UI test suite.
 - The board displays up to 300 tasks and shows a notice when the list is truncated.

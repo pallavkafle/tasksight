@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Task, TaskStatus, taskStatusSchema } from "@tasksight/shared";
@@ -48,6 +48,7 @@ export default function KanbanPage() {
 
 function Board({ workspaceId }: { workspaceId: string }) {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [moveError, setMoveError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -81,11 +82,13 @@ function Board({ workspaceId }: { workspaceId: string }) {
         const timer = setTimeout(() => {
           setDialogTask(task);
           setDialogOpen(true);
+          // Open once. If the id stayed in the URL, every task refetch would reopen the dialog.
+          router.replace("/board", { scroll: false });
         }, 0);
         return () => clearTimeout(timer);
       }
     }
-  }, [searchParams, data]);
+  }, [searchParams, data, router]);
 
   const mutation = useMutation({
     mutationFn: ({ taskId, status }: { taskId: string; status: TaskStatus }) =>

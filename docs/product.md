@@ -20,10 +20,11 @@ TaskSight is for individuals and small teams who manage tasks together in worksp
 | Area | Built behavior |
 | --- | --- |
 | Dashboard | Shows task totals, overdue tasks, tasks due this week, in-progress tasks, completed tasks this week, and a seven-day completion chart. |
-| Workspaces and members | Create workspaces, invite existing users, assign roles, remove members, and leave a workspace. The last owner cannot leave or be demoted. |
+| Account | See the devices that are signed in and sign them out. Change the password. There is no way to reset a forgotten password yet. |
+| Workspaces and members | Create workspaces, invite people with single-use links they have to accept, assign roles, remove members, and leave a workspace. The last owner cannot leave or be demoted. |
 | Kanban board | Organizes tasks by status. Supports priority, assignee, and label filters, touch drag, and up to 300 displayed tasks. |
 | Natural-language quick add | Parses a task description and shows the proposed task for confirmation. A manual task form is available when parsing cannot be used. |
-| Insight | Searches task titles, descriptions, subtasks, and labels within the workspace. Answers can link to verified task citations. |
+| Insight | Searches task titles, descriptions, subtasks, and labels within the workspace, then reads the current status, dates, and assignee of the closest matches. Answers can link to verified task citations. |
 | Subtask suggestions | Suggests task subtasks for review; selected suggestions are added only after confirmation. |
 | Agent | Proposes subtask additions or due-date changes. A member or owner reviews and approves the proposal; task versions are checked before changes are applied. |
 | Usage | Displays AI calls, tokens, estimated cost, quota, and p95 latency. |
@@ -43,7 +44,7 @@ TaskSight has a Next.js web app, a separate Express API, and MongoDB Atlas stora
 
 ## Non-functional requirements
 
-- **Quota resilience:** Quick add, subtasks, and Insight can use saved sample responses when the model provider is unavailable. Agent proposals require a provider key.
+- **Quota resilience:** Subtasks and Insight can use saved sample responses when the model provider is unavailable. Quick add opens the task form with the user's own text. Agent proposals require a provider key.
 - **Privacy:** Use synthetic data only. The free-tier model provider may use requests to improve its products. Prompts and answers are not stored in AI usage records.
 - **Accessibility:** Keep controls usable with a keyboard and touch, retain visible focus indicators, and check text contrast when changing the color palette. This brief does not claim a formal accessibility audit.
 - **Cold start:** The free API host can sleep when idle, and the first request can take up to a minute. The web app checks API health and displays a wake screen while waiting.
@@ -52,7 +53,7 @@ TaskSight has a Next.js web app, a separate Express API, and MongoDB Atlas stora
 
 | Risk | Mitigation |
 | --- | --- |
-| Provider quotas or availability can change. | Use saved sample responses for quick add, subtasks, and Insight when the provider is unavailable. |
+| Provider quotas or availability can change. | Use saved sample responses for subtasks and Insight, and the manual task form for quick add, when the provider is unavailable. |
 | Insight depends on a correctly configured Atlas Vector Search index. | Document the required index name, dimensions, and filter fields; Insight requests can fail if the index is missing. |
 | The free API host can take time to wake. | Check API health and show a waiting screen with a retry option. |
 | A task may change after an agent proposal is created. | Check task versions before applying approved changes and report stale actions. |

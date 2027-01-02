@@ -6,8 +6,6 @@ Last updated 2026-11-30. These are ideas, not commitments. Known bugs and gaps a
 
 | ID | Idea |
 |---|---|
-| S-01 | Atomic refresh with a separate `RefreshToken` collection and a TTL index |
-| S-02 | MongoDB transactions for register and workspace create (needs a replica set in tests) |
 | S-03 | Optimistic concurrency: `expectedVersion` on PATCH, 409 on mismatch |
 | S-04 | Per-account login throttling |
 | S-06 | Request-ID header and correlated logs |

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tzSchema } from "./parse-task";
 import { SUBTASK_MAX, subtaskSchema } from "./tasks";
 
 export const LLM_FEATURES = ["parse_task", "subtasks", "ask", "agent", "embed"] as const;
@@ -37,6 +38,7 @@ export const askRequestSchema = z
   .object({
     question: z.string().trim().min(1).max(500),
     workspaceId: z.string().min(1),
+    tz: tzSchema,
   })
   .strict();
 export type AskRequest = z.infer<typeof askRequestSchema>;
