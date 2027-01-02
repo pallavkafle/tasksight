@@ -23,21 +23,20 @@ pnpm eval:replay
 
 ## Branches and pull requests
 
-`v2` is where development comes together. `main` is the stable branch, and every merge into it is deployed.
+`main` is the only permanent branch. It always holds the latest stable version, and every merge into it is deployed.
 
-1. Update `v2` and branch from it: `feat/...`, `fix/...`, `refactor/...`, `chore/...`, `test/...` or `docs/...`.
-2. Build one feature or fix per branch, in a few meaningful commits: for example the API, its tests, the web part
-   and the documentation. Each commit should pass the checks.
-3. When it is complete, open one pull request into `v2`. Do not open one per commit, and keep unrelated work out.
-4. Merge with **Create a merge commit** after CI passes, so the separate commits stay visible.
+1. Update `main` and branch from it: `feat/...`, `fix/...`, `refactor/...`, `chore/...`, `test/...` or `docs/...`.
+2. Build one milestone per branch, in a few meaningful commits: for example the API, its tests, the web part and the
+   documentation. Each commit should pass the checks.
+3. When the milestone is complete, open one pull request into `main`. Do not open one per commit, and keep unrelated
+   work out.
+4. After CI passes, squash and merge, so `main` has one clear commit per milestone. The separate commits stay visible in
+   the pull request. Then delete the branch.
 
-Use conventional commits that describe the work, for example `feat(api): add transactional change records`. Do not use
-version or phase names. Never force-push `main` or `v2`.
+Use conventional commits that describe the work, for example `feat(tasks): add safe task undo`. The title of the pull
+request becomes the commit on `main`, so it follows the same rule. Do not use version or phase names.
 
-## Releases
-
-`main` only receives a stable release that was decided on, not every finished feature. It is one pull request from `v2`,
-merged with **Create a merge commit** so the history of both branches stays connected. Tags are never moved.
+Never force-push `main`. Tags are never moved: `v1.0.0` marks the first public version.
 
 ## Code style
 
