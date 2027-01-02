@@ -13,3 +13,8 @@ export function pacificDayStart(ms: number): Date {
   }
   throw new Error("could not find the start of the Pacific day");
 }
+
+// A Pacific day is 23 to 25 hours long, so 30 hours after one starts is always in the next.
+export function nextPacificDayStart(ms: number): Date {
+  return pacificDayStart(pacificDayStart(ms).getTime() + 30 * 60 * 60 * 1000);
+}

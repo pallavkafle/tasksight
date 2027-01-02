@@ -31,7 +31,8 @@ const TD = "px-3 py-2 text-right tabular-nums";
 
 export function AiUsageDashboard({ data }: { data: AiUsageResponse }) {
   const features = ["parse_task", "subtasks", "ask", "agent", "embed"] as const;
-  const { usedToday, limit } = data.quota;
+  const { usedToday, limit, embedUsedToday, embedLimit, resetsAt } = data.quota;
+  const resetTime = new Date(resetsAt).toLocaleTimeString(undefined, { timeStyle: "short" });
   const quotaPct = limit > 0 ? Math.min(100, Math.round((usedToday / limit) * 100)) : 0;
 
   return (
@@ -73,6 +74,11 @@ export function AiUsageDashboard({ data }: { data: AiUsageResponse }) {
           </div>
         </StatCard>
       </div>
+
+      <p className="text-xs text-muted-foreground">
+        Daily limits reset at {resetTime} your time. Embeddings, which let Insight search your
+        tasks, have a separate limit: {embedUsedToday} of {embedLimit} used today.
+      </p>
 
       <Card size="sm">
         <CardHeader>

@@ -24,6 +24,7 @@ export function getLlm(): LlmService {
     fallbackModel: env.GEMINI_FALLBACK_MODEL,
     embedModel: env.GEMINI_EMBED_MODEL,
     userDailyQuota: env.LLM_USER_DAILY_QUOTA,
+    userDailyEmbeds: env.LLM_USER_DAILY_EMBEDS,
   });
   return instance;
 }

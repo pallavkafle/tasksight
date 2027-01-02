@@ -10,6 +10,8 @@ const BATCH_SIZE = 5;
 const ERROR_RETRY_MS = 60_000;
 const MIN_RATE_LIMIT_PAUSE_MS = 30_000;
 const skippedUntil = new Map<string, number>();
+// People who have used today's embeddings, and when they can embed again.
+const peopleWaiting = new Map<string, number>();
 
 let pausedUntil = 0;
 let workerTimer: ReturnType<typeof setInterval> | null = null;
@@ -120,8 +122,12 @@ export async function processDirtyTasks(batchSize: number): Promise<void> {
     if (Date.now() < pausedUntil) return;
 
     const now = new Date(Date.now());
+    for (const [userId, retryAt] of peopleWaiting) {
+      if (retryAt <= now.getTime()) peopleWaiting.delete(userId);
+    }
     const candidates = await Task.find({
       embeddingStatus: "dirty",
+      createdBy: mongoose.trusted({ $nin: [...peopleWaiting.keys()] }),
       $or: [
         { embeddingLeaseUntil: null },
         { embeddingLeaseUntil: mongoose.trusted({ $lte: now }) },
@@ -137,6 +143,8 @@ export async function processDirtyTasks(batchSize: number): Promise<void> {
       if (retryAt !== undefined && retryAt > Date.now()) continue;
       if (retryAt !== undefined) skippedUntil.delete(taskId);
 
+      if (peopleWaiting.has(String(candidate.createdBy))) continue;
+
       const claim = await claimTask(candidate, now);
       if (!claim) continue;
       claimedCount += 1;
@@ -146,6 +154,11 @@ export async function processDirtyTasks(batchSize: number): Promise<void> {
         skippedUntil.delete(taskId);
       } catch (error) {
         await releaseLease(claim.task._id, claim.leaseUntil);
+
+        if (error instanceof LlmError && error.reason === "user_quota") {
+          peopleWaiting.set(String(claim.task.createdBy), Date.now() + (error.retryAfterMs ?? 0));
+          continue;
+        }
 
         if (
           error instanceof LlmError &&

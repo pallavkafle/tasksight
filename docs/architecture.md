@@ -118,7 +118,7 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 | `POST /ai/subtasks` | `{taskId, workspaceId}` + Bearer; workspace member or owner; task must belong to workspace | 200 `{subtasks:[{title,done:false}], fromSample}`; trimmed titles are 1-200 chars, invalid output is retried once, and suggestions are not saved or allowed to exceed 30 total | 400, 401, 403, 404, 429, 500 |
 | `POST /ai/agent/propose` | `{workspaceId, taskIds:[1..10]}` + Bearer; member+; every task must belong to the workspace | 201 `{proposal:{id,actions:[{id,taskId,tool,description,taskTitle,before,after}],expiresAt}, idempotencyKey}`; up to 10 actions, matching `DiffView`; stores target versions and before-snapshot but writes no tasks. TTL is `AGENT_PROPOSAL_TTL_MINUTES` (default 10) | 400, 401, 403, 404, 429, 500 |
 | `POST /ai/agent/approve` | `{proposalId, idempotencyKey}` + Bearer; member+ re-checked in the proposal's workspace | 200 `{alreadyApproved:false,appliedActionIds,staleActionIds}`; same-key repeat returns `{alreadyApproved:true}` without writes. Expired or preflight-stale proposals are marked expired and rejected with 409 before writes; a version race during apply skips and reports that action | 400, 401, 403, 404, 409 |
-| `GET /ai/usage` | Bearer; query: `days` (1-30, default 7) | 200 `{days, byFeature, total, quota:{limit,usedToday}}`; each metric has calls, failures, cacheHits, samples, tokensIn, tokensOut, estCost and p95LatencyMs. p95 uses nearest-rank over real model attempts, excluding cache/sample and quota/limiter/unavailable fallbacks | 400, 401, 429 |
+| `GET /ai/usage` | Bearer; query: `days` (1-30, default 7) | 200 `{days, byFeature, total, quota:{limit,usedToday,embedLimit,embedUsedToday,resetsAt}}`; each metric has calls, failures, cacheHits, samples, tokensIn, tokensOut, estCost and p95LatencyMs. p95 uses nearest-rank over real model attempts, excluding cache/sample and quota/limiter/unavailable fallbacks | 400, 401, 429 |
 
 - **Task stats:** `GET /workspaces/:workspaceId/tasks/stats?tz=Area/City` returns counts by status, the total, unfinished tasks due before today (`overdue`) and due within the next 7 days including today (`dueThisWeek`), and the number of tasks completed on each of the last 7 calendar days in the given time zone (zero-filled, oldest first), plus their sum. The route is registered before `/tasks/:taskId`. An invalid `tz` returns 400.
 - **Error shape:** `{ error: { code, message, details? } }`, with `details` as `Array<{ path: string, message: string }>` or omitted.
@@ -150,6 +150,7 @@ Validation: a Zod middleware parses `params`, `query` and `body` and stores the 
 | RagChunk | workspaceId, sourceType, sourceId, text, embedding (768 floats), updatedAt |
 | AgentProposal | workspaceId, createdBy, actions[], targetVersions, expiresAt, idempotencyKey, status, snapshot |
 | AiLog | userId, workspaceId, feature, model, tokensIn, tokensOut, latencyMs, estCost (null when the model has no price), success, cacheHit, fromSample, errorCode. Never stores prompt or response text. workspaceId is nullable |
+| AiQuota | _id (`userId:day:kind`, where the day is US Pacific and the kind is `text` or `embed`), used, expiresAt. Deleted after 3 days |
 
 Indexes: `{workspaceId, status}`, `{workspaceId, dueDate}`, `{workspaceId, completedAt}`, `Session.sid`, `Session.{userId, lastUsedAt}`, and one vector index on `RagChunk.embedding` with `workspaceId` and `sourceType` as filter fields. MongoDB has no row-level security, so isolation is enforced in code and inside every `$vectorSearch` filter. Subtasks are embedded and capped to avoid unbounded arrays and `$lookup`.
 
@@ -170,6 +171,8 @@ Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second
 **Models:** by default `gemini-3.1-flash-lite` for text (with `gemini-3.5-flash-lite` as the fallback) and `gemini-embedding-001` for embeddings at 768 dimensions through `outputDimensionality`. All are set through environment variables, and the embedding dimensions must match the vector index.
 
 **Provider limits:** request and daily quotas depend on the provider account and can change. The `llm/` module reads per-model limits from environment variables. When a limit is reached, features that have a saved sample answer return it instead of failing.
+
+**Limits per person:** each person gets `LLM_USER_DAILY_QUOTA` text calls (default 30) and `LLM_USER_DAILY_EMBEDS` embeddings (default 200) per US Pacific day. A call is counted in one database write before it is sent, so parallel requests cannot pass the limit, and is given back if the provider does not answer. Cache hits and samples are free. Insight checks the text limit before it spends an embedding. When someone runs out of embeddings, the worker leaves only that person's tasks until the reset.
 
 **Embeddings:**
 - 768 dimensions (quality is about the same as 3072, with 75% less storage). Normalize vectors in code (L2) for dimensions other than 3072.

@@ -30,6 +30,9 @@ export const aiUsageResponseSchema = z.object({
   quota: z.object({
     limit: z.number().int().nonnegative(),
     usedToday: z.number().int().nonnegative(),
+    embedLimit: z.number().int().nonnegative(),
+    embedUsedToday: z.number().int().nonnegative(),
+    resetsAt: z.string().datetime(),
   }),
 });
 export type AiUsageResponse = z.infer<typeof aiUsageResponseSchema>;

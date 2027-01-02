@@ -56,6 +56,7 @@ export const envSchema = z
     LLM_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
     LLM_CACHE_MAX_ENTRIES: z.coerce.number().int().positive().default(500),
     LLM_USER_DAILY_QUOTA: z.coerce.number().int().positive().default(30),
+    LLM_USER_DAILY_EMBEDS: z.coerce.number().int().positive().default(200),
     AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
     AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600000),
     AGENT_PROPOSAL_TTL_MINUTES: z.coerce.number().int().positive().default(10),

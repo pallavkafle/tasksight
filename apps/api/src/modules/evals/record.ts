@@ -169,6 +169,7 @@ function createEvalService(provider: LlmProvider, model: string): LlmService {
     fallbackModel: model,
     embedModel: "eval-local-embedding",
     userDailyQuota: 100,
+    userDailyEmbeds: 100,
   });
 }
 

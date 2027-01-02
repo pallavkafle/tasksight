@@ -6,6 +6,7 @@ import { AppError } from "../../errors/AppError";
 import { LlmError, getLlm } from "../../llm";
 import { writeAiLog } from "../../llm/log";
 import { sampleFor } from "../../llm/samples";
+import type { LlmErrorReason } from "../../llm/types";
 import { Task } from "../../models/Task";
 import { User } from "../../models/User";
 import { MongoVectorRepo } from "../embeddings/mongoVectorRepo";
@@ -36,7 +37,11 @@ function stripCitations(text: string): string {
   return text.replace(/\[task:[^\]]*\]/gi, "");
 }
 
-async function sampleResult(userId: string, workspaceId: string): Promise<AskResult> {
+async function sampleResult(
+  userId: string,
+  workspaceId: string,
+  errorCode?: LlmErrorReason,
+): Promise<AskResult> {
   const text = sampleFor("ask");
   if (text === null) throw new AppError("INTERNAL", "Ask sample is unavailable");
 
@@ -45,8 +50,9 @@ async function sampleResult(userId: string, workspaceId: string): Promise<AskRes
     workspaceId,
     feature: "ask",
     model: env.GEMINI_TEXT_MODEL,
-    success: true,
+    success: errorCode === undefined,
     fromSample: true,
+    errorCode,
   });
   return { text: stripCitations(text), fromSample: true };
 }
@@ -126,6 +132,11 @@ export async function answerAsk(
   }
 
   const llm = getLlm();
+  // Otherwise every question over the limit would still spend an embedding.
+  if (!(await llm.hasTextCallsLeft(userId))) {
+    return sampleResult(userId, input.workspaceId, "user_quota");
+  }
+
   let embedding: number[];
   try {
     const result = await llm.embed(

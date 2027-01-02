@@ -63,7 +63,7 @@ The Members page lists workspace members and their roles. Owners can create invi
 
 ### Usage
 
-The Usage page filters data by the last 24 hours, 7 days, 14 days, or 30 days. It shows calls, tokens, estimated cost, daily quota, and a per-feature table with p95 latency and cache/sample counts. Loading, error, retry, and no-usage states are included.
+The Usage page filters data by the last 24 hours, 7 days, 14 days, or 30 days. It shows calls, tokens, estimated cost, daily quota, when the daily limits reset in the person's own time, embeddings used today, and a per-feature table with p95 latency and cache/sample counts. Loading, error, retry, and no-usage states are included.
 
 ## Task dialog
 
