@@ -7,7 +7,7 @@ import type {
 } from "@tasksight/shared";
 import { withWorkspaceLock } from "../../db/workspaceLock";
 import { AppError } from "../../errors/AppError";
-import { Task } from "../../models/Task";
+import { Task, type TaskDoc } from "../../models/Task";
 import { applyTaskEdits, type TaskEdit } from "../changes/applyTaskEdits";
 
 const SENTINEL_MAX = new Date(8640000000000000);
@@ -55,7 +55,7 @@ function decodeCursor(s: string): { v: Date; i: string } {
   }
 }
 
-function toTaskResponse(t: TaskRaw): TaskResponse {
+function rawToResponse(t: TaskRaw): TaskResponse {
   return {
     id: String(t._id),
     workspaceId: String(t.workspaceId),
@@ -78,6 +78,10 @@ function toTaskResponse(t: TaskRaw): TaskResponse {
   };
 }
 
+export function toTaskResponse(task: TaskDoc): TaskResponse {
+  return rawToResponse(task.toObject() as unknown as TaskRaw);
+}
+
 async function applyOne(
   workspaceId: string,
   userId: string,
@@ -86,7 +90,7 @@ async function applyOne(
   const [task] = await withWorkspaceLock(workspaceId, (session) =>
     applyTaskEdits(workspaceId, { actorId: userId, source: "person" }, [edit], session),
   );
-  return toTaskResponse(task!.toObject() as unknown as TaskRaw);
+  return toTaskResponse(task!);
 }
 
 export async function create(
@@ -101,7 +105,7 @@ export async function getById(workspaceId: string, taskId: string): Promise<Task
   if (!isObjectIdOrHexString(taskId)) throw new AppError("NOT_FOUND", "Task not found");
   const doc = await Task.findOne({ _id: taskId, workspaceId });
   if (!doc) throw new AppError("NOT_FOUND", "Task not found");
-  return toTaskResponse(doc.toObject() as unknown as TaskRaw);
+  return toTaskResponse(doc);
 }
 
 export async function update(
@@ -187,7 +191,7 @@ export async function list(workspaceId: string, q: TaskListQuery): Promise<ListR
   }
 
   return {
-    items: sliced.map(toTaskResponse),
+    items: sliced.map(rawToResponse),
     nextCursor,
   };
 }
