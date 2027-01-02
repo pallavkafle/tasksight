@@ -45,7 +45,11 @@ export async function undoChange(
         session,
       );
     } catch (error) {
-      if (!(error instanceof AppError) || error.code !== "CONFLICT") throw error;
+      if (!(error instanceof AppError)) throw error;
+      if (error.code === "NOT_FOUND") {
+        throw new AppError("CONFLICT", "This cannot be undone, because a task was deleted");
+      }
+      if (error.code !== "CONFLICT") throw error;
       throw new AppError(
         "CONFLICT",
         "This cannot be undone, because the same field was changed again later",

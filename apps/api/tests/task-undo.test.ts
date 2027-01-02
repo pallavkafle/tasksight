@@ -213,6 +213,20 @@ describe("undo an approved AI proposal", () => {
     expect((await Task.findById(ids[0]))?.subtasks).toHaveLength(1);
   });
 
+  it("says so when one of the tasks was deleted, and works again after a restore", async () => {
+    const ids = [await addTask(), await addTask()];
+    await approveAiSubtasks(ids);
+    const changeId = await lastChange(ids[0]!);
+    await remove(ids[1]!).expect(204);
+    const res = await undo(changeId).expect(409);
+    expect(res.body.error.message).toContain("was deleted");
+    expect((await Task.findById(ids[0]))?.subtasks).toHaveLength(1);
+
+    await restore(ids[1]!).expect(200);
+    await undo(changeId).expect(200);
+    expect(await Task.countDocuments({ subtasks: [] })).toBe(2);
+  });
+
   it("is all or nothing when the save fails", async () => {
     const ids = [await addTask(), await addTask()];
     await approveAiSubtasks(ids);
