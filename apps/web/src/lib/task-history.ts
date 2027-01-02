@@ -61,6 +61,21 @@ function describeSubtasks(before: Subtask[], after: Subtask[]): string[] {
   return lines.length > 0 ? lines : ["Subtasks edited"];
 }
 
+/** Undo takes back an edit, once. `loaded` holds the history entries on the page, newest first. */
+export function canUndo(change: TaskChange, loaded: TaskChange[]): boolean {
+  return (
+    change.action === "updated" &&
+    change.source !== "membership" &&
+    !loaded.some(({ undoOf }) => undoOf === change.id)
+  );
+}
+
+function summarize({ action, source, undoOf }: TaskChange): string {
+  if (action !== "updated") return `${action} this task`;
+  if (undoOf) return "undid a change";
+  return source === "ai" ? "approved an AI proposal" : "made changes";
+}
+
 /** One history entry in plain words. `names` holds the current members by user id. */
 export function describeChange(
   change: TaskChange,
@@ -70,7 +85,6 @@ export function describeChange(
     return { summary: "Unassigned because the assignee left the workspace", lines: [] };
   }
   const who = change.actor.name ?? "Someone";
-  if (change.action === "created") return { summary: `${who} created this task`, lines: [] };
 
   const lines = change.fields.flatMap(({ field, before, after }) => {
     if (field === "description") return ["Description edited"];
@@ -79,8 +93,5 @@ export function describeChange(
       `${NAMES[field]}: ${describeValue(field, before, names)} → ${describeValue(field, after, names)}`,
     ];
   });
-  return {
-    summary: change.source === "ai" ? `${who} approved an AI proposal` : `${who} made changes`,
-    lines,
-  };
+  return { summary: `${who} ${summarize(change)}`, lines };
 }

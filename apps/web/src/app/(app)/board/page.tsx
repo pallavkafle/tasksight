@@ -24,6 +24,7 @@ import {
 } from "@/lib/tasks-api";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { BoardFilters } from "@/components/board-filters";
+import { DeletedTasks } from "@/components/deleted-tasks";
 import { KanbanColumn } from "@/components/kanban-column";
 import { PageShell } from "@/components/page-shell";
 import { TaskDialog } from "@/components/task-dialog";
@@ -177,9 +178,12 @@ function Board({ workspaceId }: { workspaceId: string }) {
       className="h-full min-h-[28rem]"
       actions={
         canWrite && (
-          <Button onClick={openCreate}>
-            <Plus /> New task
-          </Button>
+          <>
+            <DeletedTasks workspaceId={workspaceId} />
+            <Button onClick={openCreate}>
+              <Plus /> New task
+            </Button>
+          </>
         )
       }
     >

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  RESTORE_DAYS,
   TASK_PRIORITIES,
   TASK_STATUSES,
   SUBTASK_MAX,
@@ -153,6 +154,25 @@ function TaskForm({
     if (values.subtasks !== undefined) setSubtasks(values.subtasks);
   }
 
+  function formValues(): TaskValues {
+    return {
+      title,
+      description,
+      status,
+      priority,
+      dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null,
+      labels: parseLabels(labelsText),
+      assigneeId: assigneeId || null,
+      subtasks,
+    };
+  }
+
+  // Shows the task as it is now and keeps what the person has edited but not saved.
+  function showLatest(base: Task, edited: TaskValues, latest: Task) {
+    showValues(rebaseValues(taskValues(base), edited, taskValues(latest)));
+    setBase(latest);
+  }
+
   async function saveEdit(base: Task, edited: TaskValues): Promise<Conflict | null> {
     const changes = changedValues(taskValues(base), edited);
     if (Object.keys(changes).length === 0) return null;
@@ -188,8 +208,7 @@ function TaskForm({
       queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
       if (base && found) {
         // Keep the person's own edits, show the latest for everything else and let them decide.
-        showValues(rebaseValues(taskValues(base), values, taskValues(found.latest)));
-        setBase(found.latest);
+        showLatest(base, values, found.latest);
         setConflict(found);
         return;
       }
@@ -253,16 +272,7 @@ function TaskForm({
     e.preventDefault();
     if (readOnly) return;
 
-    const payload = {
-      title,
-      description,
-      status,
-      priority,
-      dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null,
-      labels: parseLabels(labelsText),
-      assigneeId: assigneeId || null,
-      subtasks,
-    };
+    const payload = formValues();
 
     const parsed = task ? updateTaskSchema.safeParse(payload) : createTaskSchema.safeParse(payload);
     if (!parsed.success) {
@@ -510,6 +520,12 @@ function TaskForm({
         </p>
       )}
 
+      {confirmDelete && (
+        <p role="status" className="text-sm text-muted-foreground">
+          You can restore it for {RESTORE_DAYS} days under Recently deleted on the board.
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <div>
           {task && !readOnly && !confirmDelete && (
@@ -559,7 +575,17 @@ function TaskForm({
           )}
         </div>
       </div>
-      {task && workspaceId && <TaskHistory workspaceId={workspaceId} taskId={task.id} />}
+      {base && workspaceId && (
+        <TaskHistory
+          workspaceId={workspaceId}
+          taskId={base.id}
+          readOnly={readOnly}
+          onUndone={(latest) => {
+            showLatest(base, formValues(), latest);
+            setConflict(conflict && { ...conflict, latest });
+          }}
+        />
+      )}
     </form>
   );
 }
