@@ -1,11 +1,10 @@
-import mongoose, { type PipelineStage } from "mongoose";
-import type { LlmFeature } from "@tasksight/shared";
-import { AiLog } from "../models/AiLog";
+import type { AiUsageResponse, LlmFeature } from "@tasksight/shared";
 import { ResponseCache, cacheKey } from "./cache";
-import { pacificDayStart } from "./day";
+import { nextPacificDayStart } from "./day";
 import type { LlmLimiter } from "./limiter";
 import { writeAiLog } from "./log";
 import { estimateCost } from "./pricing";
+import { callsUsed, reserveCall } from "./quota";
 import { sampleFor } from "./samples";
 import {
   LlmError,
@@ -42,10 +41,9 @@ export interface LlmServiceOptions {
   fallbackModel: string;
   embedModel: string;
   userDailyQuota: number;
+  userDailyEmbeds: number;
   now?: () => number;
 }
-
-type FallbackReason = LlmErrorReason | "user_quota";
 
 // Every AI call in the API goes through this class. It writes one AiLog row per call.
 export class LlmService {
@@ -57,11 +55,25 @@ export class LlmService {
     this.now = opts.now ?? Date.now;
   }
 
-  async getUserQuota(userId: string): Promise<{ limit: number; usedToday: number }> {
+  // Only calls the provider answered count. Cache hits, samples and failures are free.
+  async getUserQuota(userId: string): Promise<AiUsageResponse["quota"]> {
+    const now = this.now();
+    const [usedToday, embedUsedToday] = await Promise.all([
+      callsUsed(userId, "text", now),
+      callsUsed(userId, "embed", now),
+    ]);
     return {
       limit: this.opts.userDailyQuota,
-      usedToday: await this.countUserCalls(userId),
+      usedToday,
+      embedLimit: this.opts.userDailyEmbeds,
+      embedUsedToday,
+      resetsAt: nextPacificDayStart(now).toISOString(),
     };
+  }
+
+  // For features that spend something before their text call. generate() still has the final say.
+  async hasTextCallsLeft(userId: string): Promise<boolean> {
+    return (await callsUsed(userId, "text", this.now())) < this.opts.userDailyQuota;
   }
 
   async generate(ctx: LlmContext, req: GenerateRequest): Promise<LlmGenerateOutput> {
@@ -89,15 +101,14 @@ export class LlmService {
       return { ...hit, tokensIn: 0, tokensOut: 0, cacheHit: true, fromSample: false };
     }
 
-    if ((await this.countUserCalls(ctx.userId)) >= this.opts.userDailyQuota) {
-      return this.fallback(ctx, primary, started, "user_quota");
-    }
+    const reservation = await reserveCall(ctx.userId, "text", this.opts.userDailyQuota, started);
+    if (!reservation) return this.fallback(ctx, primary, started, "user_quota");
 
     const candidates =
       req.model || this.opts.fallbackModel === primary
         ? [primary]
         : [primary, this.opts.fallbackModel];
-    let lastReason: FallbackReason = "unavailable";
+    let lastReason: LlmErrorReason = "unavailable";
 
     for (const model of candidates) {
       const slot = this.opts.limiter.acquire(model);
@@ -131,6 +142,7 @@ export class LlmService {
       }
     }
 
+    await reservation.release();
     return this.fallback(ctx, primary, started, lastReason);
   }
 
@@ -147,18 +159,12 @@ export class LlmService {
       model,
     };
 
-    const slot = this.opts.limiter.acquire(model);
-    if (!slot.ok) {
-      await writeAiLog({
-        ...ids,
-        success: false,
-        errorCode: slot.reason,
-        latencyMs: this.now() - started,
-      });
-      throw new LlmError(slot.reason, "Embedding limit reached", slot.retryAfterMs);
-    }
-
+    const reservation = await reserveCall(ctx.userId, "embed", this.opts.userDailyEmbeds, started);
     try {
+      if (!reservation) throw this.userQuotaError();
+      const slot = this.opts.limiter.acquire(model);
+      if (!slot.ok) throw new LlmError(slot.reason, "Embedding limit reached", slot.retryAfterMs);
+
       const result = await this.opts.provider.embed(req);
       await writeAiLog({
         ...ids,
@@ -169,6 +175,7 @@ export class LlmService {
       });
       return result;
     } catch (err) {
+      await reservation?.release();
       const error = err instanceof LlmError ? err : new LlmError("provider", "Embedding failed");
       await writeAiLog({
         ...ids,
@@ -180,32 +187,17 @@ export class LlmService {
     }
   }
 
-  // Real model calls that succeeded today (Pacific). Cache hits, samples, failures and
-  // embeddings do not count against the user.
-  private async countUserCalls(userId: string): Promise<number> {
-    const since = pacificDayStart(this.now());
-    const pipeline = [
-      {
-        $match: {
-          userId: new mongoose.Types.ObjectId(userId),
-          feature: { $ne: "embed" },
-          success: true,
-          cacheHit: false,
-          fromSample: false,
-          createdAt: { $gte: since },
-        },
-      },
-      { $count: "n" },
-    ] as unknown as PipelineStage[];
-    const rows = await AiLog.aggregate<{ n: number }>(pipeline);
-    return rows[0]?.n ?? 0;
+  private userQuotaError(): LlmError {
+    const now = this.now();
+    const waitMs = nextPacificDayStart(now).getTime() - now;
+    return new LlmError("user_quota", "This person has used today's AI calls", waitMs);
   }
 
   private async fallback(
     ctx: LlmContext,
     model: string,
     started: number,
-    reason: FallbackReason,
+    reason: LlmErrorReason,
   ): Promise<LlmGenerateOutput> {
     const ids = { userId: ctx.userId, workspaceId: ctx.workspaceId ?? null, feature: ctx.feature };
     const latencyMs = this.now() - started;
@@ -213,10 +205,8 @@ export class LlmService {
 
     if (text === null) {
       await writeAiLog({ ...ids, model, success: false, errorCode: reason, latencyMs });
-      throw new LlmError(
-        reason === "user_quota" ? "quota" : reason,
-        "The AI service is not available right now",
-      );
+      if (reason === "user_quota") throw this.userQuotaError();
+      throw new LlmError(reason, "The AI service is not available right now");
     }
 
     await writeAiLog({

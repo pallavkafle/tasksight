@@ -10,6 +10,12 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
 
 // Provider messages can name keys or models, so the user gets a fixed message per reason.
 function fromLlmError(err: LlmError): AppError {
+  if (err.reason === "user_quota") {
+    return new AppError(
+      "RATE_LIMITED",
+      "You have reached today's AI limit. It resets at midnight US Pacific time.",
+    );
+  }
   if (err.reason === "quota") {
     return new AppError(
       "RATE_LIMITED",

@@ -3,7 +3,7 @@ import type { LlmFeature } from "@tasksight/shared";
 export type { LlmFeature };
 
 export type LlmErrorReason =
-  "rate_limited" | "quota" | "provider" | "invalid_output" | "unavailable";
+  "rate_limited" | "quota" | "user_quota" | "provider" | "invalid_output" | "unavailable";
 
 export class LlmError extends Error {
   readonly reason: LlmErrorReason;

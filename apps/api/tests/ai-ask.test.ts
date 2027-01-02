@@ -31,6 +31,7 @@ function makeService(
     fallbackModel: "fallback",
     embedModel: "embedding",
     userDailyQuota: 100,
+    userDailyEmbeds: 200,
     ...overrides,
   });
 }

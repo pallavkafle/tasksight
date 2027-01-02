@@ -20,6 +20,7 @@ function makeService(provider: FakeProvider): LlmService {
     fallbackModel: "fallback",
     embedModel: "embedding",
     userDailyQuota: 100,
+    userDailyEmbeds: 200,
   });
 }
 

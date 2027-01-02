@@ -431,6 +431,7 @@ describe("task embedding side effects", () => {
         fallbackModel: "fallback",
         embedModel: "embedding",
         userDailyQuota: 100,
+        userDailyEmbeds: 200,
       }),
     );
 

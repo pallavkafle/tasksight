@@ -29,6 +29,7 @@ function makeSvc(overrides: Partial<LlmServiceOptions> = {}): LlmService {
     fallbackModel: "fb",
     embedModel: "emb",
     userDailyQuota: 100,
+    userDailyEmbeds: 200,
     ...overrides,
   });
 }
@@ -135,7 +136,7 @@ describe("parseTask — AI unavailable", () => {
       parseTask({ text: "buy milk", tz: "UTC", workspaceId: null } as never, USER_ID, {
         now: FIXED_NOW,
       }),
-    ).rejects.toMatchObject({ name: "LlmError", reason: "quota" });
+    ).rejects.toMatchObject({ name: "LlmError", reason: "user_quota" });
     expect(fake.generateCalls).toHaveLength(0);
   });
 
@@ -209,7 +210,7 @@ describe("POST /ai/parse-task — HTTP layer", () => {
     expect(res.body).toEqual({
       error: {
         code: "RATE_LIMITED",
-        message: "The daily AI limit has been reached. It resets within 24 hours.",
+        message: "You have reached today's AI limit. It resets at midnight US Pacific time.",
       },
     });
   });

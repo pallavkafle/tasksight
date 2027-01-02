@@ -8,6 +8,7 @@ import { AiLog } from "../src/models/AiLog";
 import { setLlmForTests } from "../src/llm";
 import { ResponseCache } from "../src/llm/cache";
 import { LlmLimiter } from "../src/llm/limiter";
+import { reserveCall } from "../src/llm/quota";
 import { LlmService, type CachedGenerate } from "../src/llm/service";
 import { FakeProvider } from "./helpers/fakeProvider";
 
@@ -24,6 +25,7 @@ function makeLlmService(): LlmService {
     fallbackModel: "fallback",
     embedModel: "embedding",
     userDailyQuota: 30,
+    userDailyEmbeds: 200,
   });
 }
 
@@ -152,6 +154,7 @@ describe("GET /ai/usage", () => {
       },
     ]);
 
+    await reserveCall(userId, "text", 30, Date.now());
     const res = await request(app).get("/ai/usage?days=7").set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(200);
@@ -187,7 +190,15 @@ describe("GET /ai/usage", () => {
       estCost: 0,
       p95LatencyMs: 30,
     });
-    expect(result.quota).toEqual({ limit: 30, usedToday: 20 });
+    expect(result.quota).toMatchObject({
+      limit: 30,
+      usedToday: 1,
+      embedLimit: 200,
+      embedUsedToday: 0,
+    });
+    const untilReset = new Date(result.quota.resetsAt).getTime() - Date.now();
+    expect(untilReset).toBeGreaterThan(0);
+    expect(untilReset).toBeLessThanOrEqual(25 * 60 * 60 * 1000);
   });
 
   it("requires authentication", async () => {

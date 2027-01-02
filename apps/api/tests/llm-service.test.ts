@@ -3,7 +3,6 @@ import mongoose from "mongoose";
 import { AiLog } from "../src/models/AiLog";
 import { ResponseCache } from "../src/llm/cache";
 import { LlmLimiter, type ModelLimits } from "../src/llm/limiter";
-import { writeAiLog } from "../src/llm/log";
 import { sampleFor } from "../src/llm/samples";
 import { LlmService, type CachedGenerate } from "../src/llm/service";
 import { LlmError } from "../src/llm/types";
@@ -23,6 +22,7 @@ function build(opts: { limits?: Record<string, ModelLimits>; quota?: number } = 
     fallbackModel: "fb",
     embedModel: "emb",
     userDailyQuota: opts.quota ?? 30,
+    userDailyEmbeds: 200,
   });
   return { provider, cache, service };
 }
@@ -118,39 +118,33 @@ describe("per-user daily quota", () => {
   it("uses the sample once the user's real calls reach the quota", async () => {
     const { provider, service } = build({ quota: 2 });
     const userId = newUser();
-    for (let i = 0; i < 2; i++) {
-      await writeAiLog({ userId, feature: "ask", model: "main", success: true });
-    }
-    const out = await service.generate({ userId, feature: "ask" }, { prompt: "q" });
+    const ctx = { userId, feature: "ask" as const };
+    provider.queueGenerate(reply(), reply());
+    await service.generate(ctx, { prompt: "a" });
+    await service.generate(ctx, { prompt: "b" });
+
+    const out = await service.generate(ctx, { prompt: "c" });
     expect(out.fromSample).toBe(true);
-    expect(provider.generateCalls).toHaveLength(0);
+    expect(provider.generateCalls).toHaveLength(2);
     expect(await AiLog.findOne({ userId, fromSample: true })).toMatchObject({
       errorCode: "user_quota",
     });
   });
 
-  it("does not count cache hits, samples, failures, embeddings or yesterday", async () => {
-    const { provider, service } = build({ quota: 1 });
+  it("does not count cache hits, samples, failures or embeddings", async () => {
+    const { provider, service } = build({ quota: 2 });
     const userId = newUser();
-    const base = { userId, feature: "ask" as const, model: "main" };
-    await writeAiLog({ ...base, success: true, cacheHit: true });
-    await writeAiLog({ ...base, success: false, fromSample: true });
-    await writeAiLog({ ...base, success: false });
-    await writeAiLog({ ...base, feature: "embed", success: true });
-    await AiLog.collection.insertOne({
-      userId: new mongoose.Types.ObjectId(userId),
-      feature: "ask",
-      model: "main",
-      success: true,
-      cacheHit: false,
-      fromSample: false,
-      createdAt: new Date(Date.now() - 3 * 86_400_000),
-    });
+    const ctx = { userId, feature: "ask" as const };
+    const down = new LlmError("provider", "down");
+    provider.queueGenerate(down, down, reply(), reply());
+    provider.queueEmbed({ vector: [1], model: "emb", tokensIn: 1 });
 
-    provider.queueGenerate(reply());
-    const out = await service.generate({ userId, feature: "ask" }, { prompt: "q" });
-    expect(out.fromSample).toBe(false);
-    expect(provider.generateCalls).toHaveLength(1);
+    expect((await service.generate(ctx, { prompt: "a" })).fromSample).toBe(true);
+    await service.embed({ userId }, { text: "x", taskType: "RETRIEVAL_QUERY" });
+    expect((await service.generate(ctx, { prompt: "a" })).cacheHit).toBe(false);
+    expect((await service.generate(ctx, { prompt: "a" })).cacheHit).toBe(true);
+    expect((await service.generate(ctx, { prompt: "b" })).fromSample).toBe(false);
+    expect((await service.getUserQuota(userId)).usedToday).toBe(2);
   });
 });
 
