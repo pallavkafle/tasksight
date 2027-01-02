@@ -133,7 +133,18 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 - **Task pagination:** cursor is base64url JSON `{v, i}` where `v` is the sort value (createdAt or dueDate with null-sentinel) and `i` is the `_id` tiebreak. Sort is 2-key (`sortVal`, `_id`) so pages never duplicate or skip. `null` dueDate sorts last in both directions.
 
 ## 6. Request pipeline (Express 5)
-Order: pino-http, helmet, cors, `/health`, rate limiter, `express.json({ limit: "100kb" })`, routes, 404 handler, error handler. The limiter sits before body parsing so throttled requests stay cheap. `/auth/*` and `/ai/*` get stricter limiters. Defaults: 600 requests per 15 minutes per IP overall and 300 for `/auth/*`; login, register and change-password share a stricter limiter that counts only failed attempts (10 per 15 minutes). `/invites/*` allows 30 requests per 15 minutes per IP. `RATE_LIMIT_ENABLED=false` turns every limiter off (local development only). The default in-memory limiter store resets when Render spins down, which is acceptable for one instance.
+Order: pino-http, helmet, cors, `/health`, rate limiter, `express.json({ limit: "100kb" })`, routes, 404 handler, error handler. The overall limits sit before body parsing so throttled requests stay cheap. All limits are in `middleware/rateLimits.ts`:
+
+| What | Default limit |
+|---|---|
+| All requests | 3000 per 15 minutes per address, and 600 per signed-in person |
+| `/auth/*` | 1500 per 15 minutes per address |
+| Failed password attempts (sign-in and change password) | Per 15 minutes: 10 per account and address, 50 per address, 100 per account |
+| New accounts | 10 per hour per address (a taken email also counts), and 50 per hour in total |
+| `/invites/*` | 30 per 15 minutes per address |
+| `/ai/*` | 30 per 10 minutes per person |
+
+People can share an address (a campus, a mobile network), so the limits that matter most follow the account. The address limits are an outer layer and are only as good as `TRUST_PROXY_HOPS`. The 100-per-account limit stops guessing from many addresses; the cost is that someone can block new sign-ins to an account for 15 minutes, while devices already signed in keep working. `RATE_LIMIT_ENABLED=false` turns every limit off (local development only). Counters are kept in memory: they reset when Render spins down and cover one instance only.
 
 Validation: a Zod middleware parses `params`, `query` and `body` and stores the result on `req.valid` (typed). Express 5 makes `req.query` a read-only getter, so it is never assigned. Mongoose runs with strict schemas and `sanitizeFilter: true` for NoSQL operator injection.
 
