@@ -15,7 +15,7 @@ TaskSight is a web app for managing tasks in workspaces. It combines a dashboard
 
 TaskSight is for individuals and small teams who manage tasks together in workspaces. Workspace roles are owner, member, and viewer.
 
-## V1 scope
+## Scope
 
 | Area | Built behavior |
 | --- | --- |

@@ -24,10 +24,26 @@ pnpm eval:replay
 
 ## Branches and pull requests
 
-- Work on one branch per change, branched from `main`: `feat/...`, `fix/...`, `chore/...` or `docs/...`.
-- Use a conventional commit as the pull request title (for example `feat(api): add task export`). Pull
-  requests are squash merged, so the title becomes the commit on `main`.
-- `main` is protected: the CI checks must pass before a merge.
+`v2` is where development comes together. `main` is the stable branch, and every merge into it is deployed.
+
+1. Update `v2` and branch from it: `feat/...`, `fix/...`, `refactor/...`, `chore/...`, `test/...` or `docs/...`.
+2. Make one improvement per branch, with its tests. Put unrelated work in another pull request.
+3. Open a pull request into `v2`. Use a conventional commit that describes the work as the title, for example
+   `fix(auth): isolate login limits by account`. Do not use version or phase names.
+4. Merge with **Squash and merge** after CI passes. The title becomes the commit on `v2`.
+
+## Releases
+
+1. Open a pull request from `v2` into `main`. The title says what the release brings, for example
+   `release: workspace invitations and session management`.
+2. Merge with **Create a merge commit**. Never squash a release: that hides the separate commits behind one, and
+   causes conflicts in the next release.
+3. Tag `main` when a release is worth returning to. `v1.0.0` marks the first public version. Tags are never moved.
+
+Commits `50c848b` and `e25cc73` on `main` are two releases that were squashed. Their separate commits are pull
+requests 79 to 98 on `v2`.
+
+Never force-push `main` or `v2`.
 
 ## Code style
 
