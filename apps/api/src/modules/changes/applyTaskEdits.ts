@@ -14,14 +14,18 @@ import { TaskChange } from "../../models/TaskChange";
 import { Workspace } from "../../models/Workspace";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
 
+export type TaskValues = Omit<UpdateTaskInput, "baseVersion">;
+
 export type TaskEdit =
   | { action: "create"; values: CreateTaskInput }
   | {
       action: "update";
       taskId: string;
-      values: UpdateTaskInput;
-      /** Refuse the edit if the task has changed since this version. */
+      values: TaskValues;
+      /** Refuse the edit if anything on the task has changed since this version. */
       expectedVersion?: number;
+      /** Refuse the edit only if one of its own fields has changed since this version. */
+      baseVersion?: number;
     }
   | { action: "delete"; taskId: string };
 
@@ -58,7 +62,7 @@ function readField(task: TaskDoc, field: TaskChangeField): TaskFieldChange["befo
 const readFields = (task: TaskDoc) => TASK_CHANGE_FIELDS.map((field) => readField(task, field));
 
 /** Sets the new values on the task and returns the fields that really changed. */
-function setValues(task: TaskDoc, values: UpdateTaskInput): TaskFieldChange[] {
+function setValues(task: TaskDoc, values: TaskValues): TaskFieldChange[] {
   const before = readFields(task);
   task.set(values);
   const after = readFields(task);
@@ -138,6 +142,36 @@ async function loadTasks(
   return tasks;
 }
 
+/** `fields` are the edited fields whose new value differs from the one stored at `version`. */
+async function assertNoConflict(
+  taskId: string,
+  { baseVersion, version }: { baseVersion: number; version: number },
+  fields: TaskFieldChange[],
+  session: ClientSession,
+) {
+  if (baseVersion > version) {
+    const message = "This version of the task does not exist";
+    throw new AppError("VALIDATION_ERROR", message, [{ path: "baseVersion", message }]);
+  }
+  if (baseVersion === version || fields.length === 0) return;
+
+  const since = await TaskChange.find({ taskId, version: mongoose.trusted({ $gt: baseVersion }) })
+    .select("fields.field")
+    .session(session)
+    .lean();
+  const changedSince = new Set(since.flatMap((change) => change.fields.map(({ field }) => field)));
+  // Old records expire. Without all of them nobody knows what changed, so every field counts.
+  const complete = since.length === version - baseVersion;
+  const conflicts = fields.filter(({ field }) => !complete || changedSince.has(field));
+  if (conflicts.length > 0) {
+    throw new AppError(
+      "CONFLICT",
+      "This task was changed in the meantime",
+      conflicts.map(({ field }) => ({ path: field, message: "Changed in the meantime" })),
+    );
+  }
+}
+
 async function recordChanges(
   workspaceId: string,
   origin: EditOrigin,
@@ -169,7 +203,7 @@ async function recordChanges(
 
 /**
  * The only way to change what people see of a task, whoever asks for it. It checks the role,
- * checks the versions, saves the tasks and records what changed. Either all edits are saved or none.
+ * checks for conflicts, saves the tasks and records what changed. Either all edits are saved or none.
  *
  * Call it inside withWorkspaceLock: the lock makes changes in one workspace wait for each other, so
  * nothing read here can change before it is saved. Every check comes before the first write, so a
@@ -199,6 +233,17 @@ export async function applyTaskEdits(
     if (edit.action === "delete") return { action: "deleted", task, fields: [] };
     return { action: "updated", task, fields: setValues(task, edit.values) };
   });
+  for (const [i, edit] of edits.entries()) {
+    if (edit.action !== "update" || edit.baseVersion === undefined) continue;
+    const { task, fields } = results[i]!;
+    const version = fields.length > 0 ? task.version - 1 : task.version;
+    await assertNoConflict(
+      edit.taskId,
+      { baseVersion: edit.baseVersion, version },
+      fields,
+      session,
+    );
+  }
   const applied = results.filter(({ action, fields }) => action !== "updated" || fields.length > 0);
   if (applied.length === 0) return results.map(({ task }) => task);
 

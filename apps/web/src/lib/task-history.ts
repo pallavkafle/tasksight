@@ -23,9 +23,19 @@ const NAMES: Record<TaskFieldChange["field"], string> = {
 // The form keeps the picked day as the UTC day, so it is read back in UTC.
 const day = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
-function show(field: TaskFieldChange["field"], value: Value, names: Map<string, string>): string {
-  if (Array.isArray(value)) return value.join(", ") || "none";
-  if (value === null) return "none";
+/** A field value in the words of the form. */
+export function describeValue(
+  field: TaskFieldChange["field"],
+  value: Value,
+  names: Map<string, string>,
+): string {
+  if (Array.isArray(value)) {
+    const items = value.map((item) =>
+      typeof item === "string" ? item : `${item.title}${item.done ? " (done)" : ""}`,
+    );
+    return items.join(", ") || "none";
+  }
+  if (value === null || value === "") return "none";
   if (field === "status") return STATUS_LABELS[value as TaskStatus] ?? value;
   if (field === "priority") return PRIORITY_LABELS[value as TaskPriority] ?? value;
   if (field === "dueDate") return day.format(new Date(value));
@@ -65,7 +75,9 @@ export function describeChange(
   const lines = change.fields.flatMap(({ field, before, after }) => {
     if (field === "description") return ["Description edited"];
     if (field === "subtasks") return describeSubtasks(before as Subtask[], after as Subtask[]);
-    return [`${NAMES[field]}: ${show(field, before, names)} → ${show(field, after, names)}`];
+    return [
+      `${NAMES[field]}: ${describeValue(field, before, names)} → ${describeValue(field, after, names)}`,
+    ];
   });
   return {
     summary: change.source === "ai" ? `${who} approved an AI proposal` : `${who} made changes`,
