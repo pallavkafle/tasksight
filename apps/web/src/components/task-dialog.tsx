@@ -22,6 +22,7 @@ import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
 import { describeApproval } from "@/lib/agent-approval";
 import { mergeSubtasks } from "@/lib/subtasks";
+import { PRIORITY_LABELS, STATUS_LABELS } from "@/lib/task-labels";
 import { useAiAccess } from "@/lib/use-ai-access";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { Button } from "@/components/ui/button";
@@ -38,21 +39,10 @@ import {
 import { AiHint } from "@/components/ai-gate";
 import { SubtaskEditor } from "@/components/subtask-editor";
 import { SubtaskSuggestions } from "@/components/subtask-suggestions";
+import { TaskHistory } from "@/components/task-history";
 import { DiffView } from "@/components/agent-diff-view";
 import { Bot } from "lucide-react";
 import { selectClass as baseSelectClass } from "@/components/ui/select-class";
-
-const STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-};
-
-const PRIORITY_LABELS: Record<TaskPriority, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-};
 
 const selectClass = `${baseSelectClass} w-full`;
 
@@ -479,6 +469,7 @@ function TaskForm({
           )}
         </div>
       </div>
+      {task && workspaceId && <TaskHistory workspaceId={workspaceId} taskId={task.id} />}
     </form>
   );
 }
