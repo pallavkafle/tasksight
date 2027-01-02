@@ -14,6 +14,7 @@ import { WorkspaceMember } from "../src/models/WorkspaceMember";
 import { answerAsk } from "../src/modules/ai/ask";
 import { MongoVectorRepo } from "../src/modules/embeddings/mongoVectorRepo";
 import type { VectorSearchResult } from "../src/modules/embeddings/vectorRepo";
+import { allowAi } from "./helpers/aiAccess";
 import { FakeProvider } from "./helpers/fakeProvider";
 import { FakeVectorRepo } from "./helpers/fakeVectorRepo";
 
@@ -31,6 +32,7 @@ function makeService(
     fallbackModel: "fallback",
     embedModel: "embedding",
     userDailyQuota: 100,
+    userDailyEmbeds: 200,
     ...overrides,
   });
 }
@@ -150,9 +152,10 @@ describe("answerAsk task facts", () => {
 
   async function promptFor(
     tasks: Record<string, unknown>[],
-    { text = "Title: Pricing table", tz = "UTC" } = {},
+    { text = "Title: Pricing table", tz = "UTC", memberId = USER_ID } = {},
   ): Promise<{ prompt: string; ids: string[] }> {
     const workspaceId = new mongoose.Types.ObjectId().toString();
+    await WorkspaceMember.create({ workspaceId, userId: memberId, role: "member" });
     const ids: string[] = [];
     for (const fields of tasks) {
       const task = await Task.create({ workspaceId, createdBy: USER_ID, title: "T", ...fields });
@@ -171,22 +174,25 @@ describe("answerAsk task facts", () => {
 
   it("sends the current status, dates and assignee of a finished task", async () => {
     const user = await User.create({
-      name: 'Ann "A" <Lee>',
+      name: "Ann Lee",
       email: "ann-facts@test.local",
       passwordHash: "x",
     });
-    const { prompt, ids } = await promptFor([
-      {
-        status: "done",
-        dueDate: new Date("2027-01-05T12:00:00Z"),
-        completedAt: new Date("2027-01-04T09:00:00Z"),
-        assigneeId: user._id,
-      },
-    ]);
-    expect(prompt).toContain(
-      `<task id="${ids[0]}" status="done" priority="medium" due="2027-01-05" completed="2027-01-04" assignee="Ann A Lee">`,
+    const { prompt, ids } = await promptFor(
+      [
+        {
+          status: "done",
+          dueDate: new Date("2027-01-05T12:00:00Z"),
+          completedAt: new Date("2027-01-04T09:00:00Z"),
+          assigneeId: user._id,
+        },
+      ],
+      { memberId: user.id },
     );
-    expect(prompt).not.toContain("ann-facts@test.local");
+    expect(prompt).toContain(
+      `<task id="${ids[0]}" status="done" priority="medium" due="2027-01-05" completed="2027-01-04" assignee="Member 1">`,
+    );
+    expect(prompt).not.toMatch(/ann/i);
   });
 
   it("marks only unfinished tasks due before today as overdue", async () => {
@@ -249,6 +255,7 @@ describe("POST /ai/ask", () => {
     const membership = await WorkspaceMember.findOne({ userId });
     if (!membership) throw new Error("Expected the registered user's workspace membership");
     workspaceId = String(membership.workspaceId);
+    await allowAi(workspaceId, userId);
   });
 
   it("returns 401 without a token", async () => {

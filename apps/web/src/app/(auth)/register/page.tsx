@@ -117,6 +117,10 @@ export default function RegisterPage() {
             {isSubmitting ? "Creating account..." : "Create account"}
           </Button>
 
+          <p className="text-center text-xs text-muted-foreground">
+            AI features are optional. You choose whether to use them after you sign in.
+          </p>
+
           <p className="text-center text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link href="/login" className="text-primary underline-offset-4 hover:underline">

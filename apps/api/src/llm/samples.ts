@@ -12,7 +12,7 @@ const SAMPLES: Partial<Record<LlmFeature, string>> = {
       { title: "Review the result" },
     ],
   }),
-  ask: "This is a saved sample answer, shown because the AI service is busy right now. Please try again in a moment.",
+  ask: "This is a saved sample answer, shown because the AI service is busy or you have reached today's AI limit.",
 };
 
 export function sampleFor(feature: LlmFeature): string | null {

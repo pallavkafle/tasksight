@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import { AppError } from "../errors/AppError";
 import { User } from "../models/User";
+import { toUser } from "../modules/auth/service";
 import { isSessionActive } from "../modules/auth/sessions";
 import { verifyAccessToken, type AccessTokenPayload } from "../modules/auth/tokens";
 
@@ -33,6 +34,6 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
   }
 
   req.sessionId = payload.sid;
-  req.user = { id: user.id, name: user.name, email: user.email };
+  req.user = toUser(user);
   next();
 };

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SUBTASK_MAX, subtasksResponseSchema, type Subtask } from "@tasksight/shared";
 import { ApiError, fetchApi } from "@/lib/api";
+import { useAiAccess } from "@/lib/use-ai-access";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -19,6 +20,7 @@ export function SubtaskSuggestions({
   onAdd,
   existingCount,
 }: SubtaskSuggestionsProps) {
+  const { noteRefusal } = useAiAccess();
   const [suggestions, setSuggestions] = useState<Subtask[] | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [fromSample, setFromSample] = useState(false);
@@ -42,6 +44,7 @@ export function SubtaskSuggestions({
       setSelected(new Set(parsed.data.subtasks.map((_, index) => index)));
       setFromSample(parsed.data.fromSample);
     } catch (err) {
+      noteRefusal(err);
       setError(err instanceof ApiError ? err.message : "Could not load suggestions. Please retry.");
     } finally {
       setIsLoading(false);

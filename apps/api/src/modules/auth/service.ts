@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
-import type {
-  AuthResponse,
-  ChangePasswordInput,
-  LoginInput,
-  RegisterInput,
-  User as UserResponse,
+import {
+  AI_CONSENT_VERSION,
+  type AuthResponse,
+  type ChangePasswordInput,
+  type LoginInput,
+  type RegisterInput,
+  type SetAiConsentInput,
+  type User as UserResponse,
 } from "@tasksight/shared";
 import { AppError } from "../../errors/AppError";
 import { User, type UserDoc } from "../../models/User";
@@ -31,8 +33,13 @@ export interface AuthResult {
 const UNKNOWN_USER_HASH =
   "$argon2id$v=19$m=19456,t=2,p=1$EdJpcRbxwgcm8oGG2nwGAg$QysCT83FdITl+TCqMkIwTaHnkV1GBeoc8aIH5+Fqcrk";
 
-function toUser(doc: UserDoc): UserResponse {
-  return { id: doc.id, name: doc.name, email: doc.email };
+export function toUser(doc: UserDoc): UserResponse {
+  return {
+    id: doc.id,
+    name: doc.name,
+    email: doc.email,
+    aiConsentVersion: doc.aiConsent?.version ?? null,
+  };
 }
 
 async function authResult(doc: UserDoc, session: StartedSession): Promise<AuthResult> {
@@ -105,6 +112,23 @@ export async function changePassword(
     throw new AppError("CONFLICT", "The password was just changed somewhere else");
   }
   await endOtherSessions(userId, currentSid);
+}
+
+export async function setAiConsent(
+  userId: string,
+  input: SetAiConsentInput,
+): Promise<UserResponse> {
+  if (input.accepted && input.version !== AI_CONSENT_VERSION) {
+    throw new AppError("CONFLICT", "The AI notice has changed. Reload the page and read it again.");
+  }
+  const aiConsent = input.accepted ? { version: AI_CONSENT_VERSION, acceptedAt: new Date() } : null;
+  const doc = await User.findByIdAndUpdate(
+    userId,
+    { $set: { aiConsent } },
+    { returnDocument: "after" },
+  );
+  if (!doc) throw new AppError("UNAUTHORIZED", "User no longer exists");
+  return toUser(doc);
 }
 
 export async function refresh(rawFromCookie: string): Promise<AuthResult> {

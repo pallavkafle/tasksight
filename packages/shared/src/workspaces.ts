@@ -8,6 +8,8 @@ export const workspaceSchema = z.object({
   id: z.string(),
   name: z.string(),
   ownerId: z.string(),
+  // Whether an owner allows AI here. The default keeps AI off if the API is older than the web app.
+  aiEnabled: z.boolean().default(false),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 
@@ -23,6 +25,9 @@ export const createWorkspaceSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
 });
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>;
+
+export const setWorkspaceAiSchema = z.object({ enabled: z.boolean() });
+export type SetWorkspaceAiInput = z.infer<typeof setWorkspaceAiSchema>;
 
 export const updateMemberRoleSchema = z.object({
   role: workspaceRoleSchema,

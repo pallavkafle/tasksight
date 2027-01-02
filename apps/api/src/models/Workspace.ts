@@ -7,6 +7,10 @@ const workspaceSchema = new Schema(
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     // Raised by every membership change so that two changes at once conflict (see workspaceLock.ts).
     membershipVersion: { type: Number, default: 0 },
+    // Only an owner can turn this on. Older workspaces have no value, which also means off.
+    aiEnabled: { type: Boolean, default: false },
+    aiChangedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    aiChangedAt: { type: Date, default: null },
   },
   {
     timestamps: true,

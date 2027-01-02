@@ -36,6 +36,7 @@ describe("POST /auth/register", () => {
       id: expect.any(String),
       name: validUser.name,
       email: validUser.email,
+      aiConsentVersion: null,
     });
     expect(res.body.user.passwordHash).toBeUndefined();
     expect(res.body.user.refreshTokens).toBeUndefined();
@@ -136,6 +137,7 @@ describe("GET /auth/me", () => {
       id: expect.any(String),
       name: validUser.name,
       email: validUser.email,
+      aiConsentVersion: null,
     });
   });
 

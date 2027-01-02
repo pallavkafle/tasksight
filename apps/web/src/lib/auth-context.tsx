@@ -44,6 +44,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   selectWorkspace: (id: string) => void;
   refreshWorkspaces: (preferId?: string) => Promise<void>;
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -167,6 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         selectWorkspace,
         refreshWorkspaces,
+        updateUser: setUser,
       }}
     >
       {children}

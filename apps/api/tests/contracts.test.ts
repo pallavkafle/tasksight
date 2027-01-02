@@ -17,6 +17,7 @@ import { LlmLimiter } from "../src/llm/limiter";
 import { LlmService, type CachedGenerate, type LlmServiceOptions } from "../src/llm/service";
 import { Task } from "../src/models/Task";
 import { WorkspaceMember } from "../src/models/WorkspaceMember";
+import { allowAi } from "./helpers/aiAccess";
 import { FakeProvider } from "./helpers/fakeProvider";
 
 function makeService(provider: FakeProvider, overrides: Partial<LlmServiceOptions> = {}) {
@@ -28,6 +29,7 @@ function makeService(provider: FakeProvider, overrides: Partial<LlmServiceOption
     fallbackModel: "fallback",
     embedModel: "embedding",
     userDailyQuota: 100,
+    userDailyEmbeds: 200,
     ...overrides,
   });
 }
@@ -60,6 +62,7 @@ beforeEach(async () => {
   const membership = await WorkspaceMember.findOne({ userId });
   if (!membership) throw new Error("Expected the registered user's workspace membership");
   workspaceId = String(membership.workspaceId);
+  await allowAi(workspaceId, userId);
   setLlmForTests(makeService(new FakeProvider()));
 });
 

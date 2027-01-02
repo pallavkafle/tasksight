@@ -4,12 +4,16 @@ import { LlmError, getLlm } from "../../llm";
 import { logger } from "../../logger";
 import { RagChunk } from "../../models/RagChunk";
 import { Task, type TaskDoc } from "../../models/Task";
+import { Workspace } from "../../models/Workspace";
+import { isAiEnabled } from "../ai/consent";
 import { taskToChunkText } from "./chunkText";
 
 const BATCH_SIZE = 5;
 const ERROR_RETRY_MS = 60_000;
 const MIN_RATE_LIMIT_PAUSE_MS = 30_000;
 const skippedUntil = new Map<string, number>();
+// People who have used today's embeddings, and when they can embed again.
+const peopleWaiting = new Map<string, number>();
 
 let pausedUntil = 0;
 let workerTimer: ReturnType<typeof setInterval> | null = null;
@@ -61,6 +65,13 @@ async function claimTask(
 }
 
 async function embedClaimedTask(task: TaskDoc, leaseUntil: Date): Promise<void> {
+  const workspaceId = String(task.workspaceId);
+  // AI may have been turned off since the list of tasks was read.
+  if (!(await isAiEnabled(workspaceId))) {
+    await releaseLease(task._id, leaseUntil);
+    return;
+  }
+
   const version = task.version;
   const text = taskToChunkText({
     title: task.title,
@@ -72,7 +83,7 @@ async function embedClaimedTask(task: TaskDoc, leaseUntil: Date): Promise<void> 
     labels: task.labels,
   });
   const result = await getLlm().embed(
-    { userId: String(task.createdBy), workspaceId: String(task.workspaceId) },
+    { userId: String(task.createdBy), workspaceId },
     { text, taskType: "RETRIEVAL_DOCUMENT" },
   );
   const embedding = normalizeVector(result.vector);
@@ -91,6 +102,14 @@ async function embedClaimedTask(task: TaskDoc, leaseUntil: Date): Promise<void> 
     },
     { upsert: true, runValidators: true },
   );
+
+  // Turning AI off saves the switch first and then deletes the search data. If this result was
+  // stored after that deletion, the switch is already off here.
+  if (!(await isAiEnabled(workspaceId))) {
+    await RagChunk.deleteOne({ sourceType: "task", sourceId: task._id });
+    await releaseLease(task._id, leaseUntil);
+    return;
+  }
 
   const update = await Task.updateOne(
     {
@@ -120,8 +139,15 @@ export async function processDirtyTasks(batchSize: number): Promise<void> {
     if (Date.now() < pausedUntil) return;
 
     const now = new Date(Date.now());
+    for (const [userId, retryAt] of peopleWaiting) {
+      if (retryAt <= now.getTime()) peopleWaiting.delete(userId);
+    }
+    const withAi = await Workspace.find({ aiEnabled: true }).select("_id");
+    if (withAi.length === 0) return;
     const candidates = await Task.find({
+      workspaceId: mongoose.trusted({ $in: withAi.map(({ _id }) => _id) }),
       embeddingStatus: "dirty",
+      createdBy: mongoose.trusted({ $nin: [...peopleWaiting.keys()] }),
       $or: [
         { embeddingLeaseUntil: null },
         { embeddingLeaseUntil: mongoose.trusted({ $lte: now }) },
@@ -137,6 +163,8 @@ export async function processDirtyTasks(batchSize: number): Promise<void> {
       if (retryAt !== undefined && retryAt > Date.now()) continue;
       if (retryAt !== undefined) skippedUntil.delete(taskId);
 
+      if (peopleWaiting.has(String(candidate.createdBy))) continue;
+
       const claim = await claimTask(candidate, now);
       if (!claim) continue;
       claimedCount += 1;
@@ -146,6 +174,11 @@ export async function processDirtyTasks(batchSize: number): Promise<void> {
         skippedUntil.delete(taskId);
       } catch (error) {
         await releaseLease(claim.task._id, claim.leaseUntil);
+
+        if (error instanceof LlmError && error.reason === "user_quota") {
+          peopleWaiting.set(String(claim.task.createdBy), Date.now() + (error.retryAfterMs ?? 0));
+          continue;
+        }
 
         if (
           error instanceof LlmError &&

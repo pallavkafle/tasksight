@@ -8,6 +8,7 @@ import { LlmService, type CachedGenerate } from "../src/llm/service";
 import type { EmbedResult } from "../src/llm/types";
 import { RagChunk } from "../src/models/RagChunk";
 import { Task } from "../src/models/Task";
+import { Workspace } from "../src/models/Workspace";
 import { processDirtyTasks } from "../src/modules/embeddings/worker";
 import { FakeProvider } from "./helpers/fakeProvider";
 
@@ -20,6 +21,7 @@ function makeService(provider: FakeProvider): LlmService {
     fallbackModel: "fallback",
     embedModel: "embedding",
     userDailyQuota: 100,
+    userDailyEmbeds: 200,
   });
 }
 
@@ -32,8 +34,13 @@ function embeddingResult(): EmbedResult {
 }
 
 async function makeDirtyTask(embeddingLeaseUntil: Date | null = null) {
+  const workspace = await Workspace.create({
+    name: "Team",
+    ownerId: new mongoose.Types.ObjectId(),
+    aiEnabled: true,
+  });
   return Task.create({
-    workspaceId: new mongoose.Types.ObjectId(),
+    workspaceId: workspace._id,
     createdBy: new mongoose.Types.ObjectId(),
     title: "Worker task",
     description: "Task details",

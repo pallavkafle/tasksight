@@ -8,6 +8,7 @@ import { LlmLimiter } from "../src/llm/limiter";
 import { LlmService, type CachedGenerate, type LlmServiceOptions } from "../src/llm/service";
 import { Task } from "../src/models/Task";
 import { WorkspaceMember } from "../src/models/WorkspaceMember";
+import { allowAi } from "./helpers/aiAccess";
 import { FakeProvider } from "./helpers/fakeProvider";
 
 function makeService(provider: FakeProvider, overrides: Partial<LlmServiceOptions> = {}) {
@@ -19,6 +20,7 @@ function makeService(provider: FakeProvider, overrides: Partial<LlmServiceOption
     fallbackModel: "fallback",
     embedModel: "embedding",
     userDailyQuota: 100,
+    userDailyEmbeds: 200,
     ...overrides,
   });
 }
@@ -55,6 +57,7 @@ beforeEach(async () => {
   const membership = await WorkspaceMember.findOne({ userId });
   if (!membership) throw new Error("Expected the registered user's workspace membership");
   workspaceId = String(membership.workspaceId);
+  await allowAi(workspaceId, userId);
 });
 
 afterEach(() => {
@@ -65,6 +68,7 @@ describe("POST /ai/subtasks", () => {
   it("allows a member, returns trimmed suggestions, and does not save them", async () => {
     const member = await registerUser("Member");
     await WorkspaceMember.create({ workspaceId, userId: member.userId, role: "member" });
+    await allowAi(workspaceId, member.userId);
     const task = await Task.create({
       workspaceId,
       createdBy: userId,
