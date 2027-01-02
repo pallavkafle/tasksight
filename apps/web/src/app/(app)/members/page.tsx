@@ -11,6 +11,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
+import { AiWorkspaceCard } from "@/components/ai-workspace-card";
 import { InviteLinks } from "@/components/invite-links";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
@@ -236,6 +237,8 @@ export default function MembersPage() {
           </CardContent>
         </Card>
       )}
+
+      {workspaceId && !isLoading && <AiWorkspaceCard key={`ai-${workspaceId}`} />}
 
       {workspaceId && isOwner && <InviteLinks key={workspaceId} workspaceId={workspaceId} />}
 

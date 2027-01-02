@@ -185,7 +185,7 @@ Atlas M0 limits that shape the design: 512 MB storage, 100 operations per second
 
 **Provider limits:** request and daily quotas depend on the provider account and can change. The `llm/` module reads per-model limits from environment variables. When a limit is reached, features that have a saved sample answer return it instead of failing.
 
-**Permission to use AI:** two permissions are needed, and both are off until someone gives them. An owner turns AI on for the workspace, and each person agrees to the AI notice before using AI features. `assertAiAllowed` in `modules/ai/consent.ts` checks both for every route that calls the provider, and the embedding worker only reads workspaces where AI is on. The workspace switch covers tasks written by all its members, including those who have not agreed themselves. Raising `AI_CONSENT_VERSION` asks everyone again.
+**Permission to use AI:** two permissions are needed, and both are off until someone gives them. An owner turns AI on for the workspace, and each person agrees to the AI notice before using AI features. `assertAiAllowed` in `modules/ai/consent.ts` checks both for every route that calls the provider, and the embedding worker only reads workspaces where AI is on. The workspace switch covers tasks written by all its members, including those who have not agreed themselves. Raising `AI_CONSENT_VERSION` asks everyone again. The notice itself is `components/ai-notice.tsx` in the web app, so change both together.
 
 | Feature | Sent to Google |
 |---|---|

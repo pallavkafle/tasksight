@@ -11,6 +11,11 @@ describe("shouldOpenManualForm", () => {
     expect(shouldOpenManualForm(new ApiError(code, "Request failed"))).toBe(true);
   });
 
+  it.each(["ai.workspace", "ai.consent"])("opens the form when %s is missing", (path) => {
+    const error = new ApiError("FORBIDDEN", "Refused", [{ path, message: "Refused" }]);
+    expect(shouldOpenManualForm(error)).toBe(true);
+  });
+
   it("opens the form for unknown errors", () => {
     expect(shouldOpenManualForm(new Error("Unexpected failure"))).toBe(true);
     expect(shouldOpenManualForm({ message: "Failed response check" })).toBe(true);

@@ -11,11 +11,11 @@ import { ApiError, fetchApi } from "@/lib/api";
 import { shouldOpenManualForm } from "@/lib/quick-add";
 import { TaskDialog } from "@/components/task-dialog";
 import { parseTaskResponseSchema, type ParseTaskResponse } from "@tasksight/shared";
-import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
+import { useAiAccess } from "@/lib/use-ai-access";
 
 export function CommandBar() {
   const { workspaceId } = useAuth();
-  const { role } = useWorkspaceDetail();
+  const { access, role, noteRefusal } = useAiAccess();
   const queryClient = useQueryClient();
   const [value, setValue] = useState("");
   const [isParsing, setIsParsing] = useState(false);
@@ -43,6 +43,10 @@ export function CommandBar() {
     if (!value.trim() || !workspaceId) return;
 
     setSaveError(null);
+    if (access !== "ready") {
+      setIsManualFormOpen(true);
+      return;
+    }
     setIsParsing(true);
     try {
       const response = await fetchApi<unknown>("/ai/parse-task", {
@@ -60,6 +64,7 @@ export function CommandBar() {
       }
       setConfirmChip(parsed.data);
     } catch (err) {
+      noteRefusal(err);
       if (shouldOpenManualForm(err)) {
         setIsManualFormOpen(true);
       } else {
@@ -106,7 +111,11 @@ export function CommandBar() {
         onOpenChange={setIsManualFormOpen}
         task={null}
         initialValues={{ title: value }}
-        notice="Quick add could not fill in the details. Your text is in the title, and nothing is saved yet."
+        notice={
+          access === "ready"
+            ? "Quick add could not fill in the details. Your text is in the title, and nothing is saved yet."
+            : "Your text is in the title. Add any details, then save."
+        }
         onSaved={() => setValue("")}
         readOnly={false}
       />
@@ -185,7 +194,11 @@ export function CommandBar() {
               ref={inputRef}
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder="Add a task, e.g. submit report Friday, high priority"
+              placeholder={
+                access === "ready"
+                  ? "Add a task, e.g. submit report Friday, high priority"
+                  : "Add a task"
+              }
               className="border-0 bg-transparent shadow-none focus-visible:ring-0 text-base"
               disabled={isParsing}
             />

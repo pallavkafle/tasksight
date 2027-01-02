@@ -120,7 +120,7 @@ export default function JoinPage() {
     );
   }
 
-  const { workspaceName, inviterName, role } = preview.data;
+  const { workspaceName, inviterName, role, aiEnabled } = preview.data;
 
   return (
     <Card>
@@ -131,6 +131,14 @@ export default function JoinPage() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {aiEnabled && (
+          <p className="rounded-lg border px-3 py-2 text-sm">
+            <strong className="font-medium">AI is on in this workspace.</strong> Its tasks,
+            including any you write, are sent to Google Gemini. Google may use them to improve its
+            products, and people at Google may read them. Use made-up data only.
+          </p>
+        )}
+
         {!user && (
           <>
             <p className="text-sm text-muted-foreground">

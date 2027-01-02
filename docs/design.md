@@ -36,7 +36,7 @@ Coral is an attention accent, not text color on light surfaces. `--muted` is a s
 
 - **Desktop:** A teal sidebar contains the TaskSight mark, workspace switcher, Dashboard, Board, and Insight (RAG) links. Members, Usage and Account are grouped under Manage. The signed-in user, theme toggle, and sign-out action sit at the bottom.
 - **Main area:** Page content scrolls within a shared column. `PageShell` provides the page title, optional description and actions, and a consistent maximum width.
-- **Command bar:** Docked below page content for owners and members, except on Insight. `Ctrl K` focuses its input. Parsed tasks appear for confirmation before saving; the manual task form is available when parsing cannot be used.
+- **Command bar:** Docked below page content for owners and members, except on Insight. `Ctrl K` focuses its input. Parsed tasks appear for confirmation before saving; the task form opens directly when AI is off or not agreed to, and when parsing cannot be used.
 - **Mobile:** A compact header contains the app name, workspace switcher, theme toggle, account link, and sign-out action. A bottom navigation bar links to Dashboard, Board, Insight (RAG), Members, and Usage.
 
 ## Screens
@@ -44,6 +44,8 @@ Coral is an attention accent, not text color on light surfaces. `--muted` is a s
 ### Dashboard
 
 The dashboard greets the signed-in user and shows a daily quote. Five stat cards show total tasks, overdue tasks, tasks due this week, in-progress tasks, and tasks completed this week. Overdue and In progress lists show up to four task rows each, followed by a seven-day completion area chart. People with write access can create a task from the page action.
+
+A banner tells owners when AI is off, and tells people who have not agreed to the AI notice when AI is on. Each links to the notice and can be hidden.
 
 ### Board
 
@@ -53,13 +55,15 @@ The board has To do, In progress, and Done columns. Filters cover priority, assi
 
 Insight (RAG) provides a short hint about what it can answer and a question input. Responses appear in a conversation view; task citations are clickable and open the cited task on the board. Loading, request-error, and sample-answer states are shown in the conversation.
 
+While AI is off, the page says who can turn it on. When only the person's own agreement is missing, it shows the AI notice with a button to agree.
+
 ### Account
 
-The Account page lists the devices that are signed in, with the current one marked. People can sign out one device or all the others. They can also change their password, which signs out their other devices.
+The Account page starts with the AI notice, where people agree to use AI features or stop using them. It lists the devices that are signed in, with the current one marked. People can sign out one device or all the others. They can also change their password, which signs out their other devices.
 
 ### Members
 
-The Members page lists workspace members and their roles. Owners can create invite links, see and cancel the open ones, change roles, and remove members. An invite link opens the Join page, which shows the workspace, who sent the invite and the role; the person joins only by pressing Join, and can sign in or register first. Members can leave a workspace when allowed. The page also supports creating a workspace and prevents the last owner from leaving or being demoted.
+The Members page lists workspace members and their roles. Owners can create invite links, see and cancel the open ones, change roles, and remove members. An invite link opens the Join page, which shows the workspace, who sent the invite, the role and whether AI is on; the person joins only by pressing Join, and can sign in or register first. Members can leave a workspace when allowed. The page also shows whether AI is on, and owners can change it there after reading the AI notice. It supports creating a workspace and prevents the last owner from leaving or being demoted.
 
 ### Usage
 
@@ -71,13 +75,15 @@ The shared task dialog creates, edits, deletes, or displays a task in read-only 
 
 For saved tasks, the dialog can request subtask suggestions and let the user select which to add. It can also request agent-proposed changes. The proposal is shown as a before-and-after diff; the user can approve or reject it. Changes are not applied before approval.
 
+Without permission to use AI, the dialog hides both actions and says why in one line.
+
 ## Shared components
 
 - **Page and workspace:** `PageShell`, `WorkspaceSwitcher`, `NoWorkspace`, `WakeScreen`, `ThemeToggle`
 - **Task entry and editing:** `CommandBar`, `TaskDialog`, `SubtaskEditor`, `SubtaskSuggestions`
 - **Board:** `BoardFilters`, `KanbanColumn`, `TaskCard`, `PriorityBadge`, `DueDate`
 - **Dashboard:** `DashboardStats`, `StatCard`, `TaskRow`, `DashboardChart`, `Sparkline`
-- **AI and usage:** `DiffView`, `AiUsageDashboard`
+- **AI and usage:** `AiNotice`, `AiConsentCard`, `AiWorkspaceCard`, `AiBanner`, `AiGate`, `DiffView`, `AiUsageDashboard`
 - **General UI:** shared Button, Card, Badge, Input, Label, Select, Textarea, and Dialog components
 
 ## Interface states
