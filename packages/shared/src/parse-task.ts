@@ -20,7 +20,7 @@ export const parseTaskRequestSchema = z
   .object({
     text: z.string().trim().min(1).max(500),
     tz: tzSchema,
-    workspaceId: z.string().optional(),
+    workspaceId: z.string().min(1),
   })
   .strict();
 export type ParseTaskRequest = z.infer<typeof parseTaskRequestSchema>;

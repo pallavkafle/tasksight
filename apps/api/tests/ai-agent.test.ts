@@ -10,6 +10,7 @@ import { LlmService, type CachedGenerate, type LlmServiceOptions } from "../src/
 import { AgentProposal } from "../src/models/AgentProposal";
 import { Task } from "../src/models/Task";
 import { WorkspaceMember } from "../src/models/WorkspaceMember";
+import { allowAi } from "./helpers/aiAccess";
 import { FakeProvider } from "./helpers/fakeProvider";
 
 function makeService(provider: FakeProvider, overrides: Partial<LlmServiceOptions> = {}) {
@@ -81,6 +82,7 @@ beforeEach(async () => {
   const membership = await WorkspaceMember.findOne({ userId: ownerId });
   if (!membership) throw new Error("Expected the registered user's workspace membership");
   workspaceId = String(membership.workspaceId);
+  await allowAi(workspaceId, ownerId);
 });
 
 afterEach(() => {
@@ -272,6 +274,7 @@ describe("POST /ai/agent/propose and /ai/agent/approve", () => {
     const task = await makeTask();
     const member = await registerUser("AgentMember");
     await WorkspaceMember.create({ workspaceId, userId: member.userId, role: "member" });
+    await allowAi(workspaceId, member.userId);
     queueProposal({
       actions: [
         {

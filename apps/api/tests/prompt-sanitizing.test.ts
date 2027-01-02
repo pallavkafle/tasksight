@@ -9,6 +9,7 @@ import { LlmService, type CachedGenerate, type LlmServiceOptions } from "../src/
 import { Task } from "../src/models/Task";
 import { WorkspaceMember } from "../src/models/WorkspaceMember";
 import { MongoVectorRepo } from "../src/modules/embeddings/mongoVectorRepo";
+import { allowAi } from "./helpers/aiAccess";
 import { FakeProvider } from "./helpers/fakeProvider";
 import { FakeVectorRepo } from "./helpers/fakeVectorRepo";
 
@@ -74,6 +75,7 @@ beforeEach(async () => {
   const membership = await WorkspaceMember.findOne({ userId });
   if (!membership) throw new Error("Expected the registered user's workspace membership");
   workspaceId = String(membership.workspaceId);
+  await allowAi(workspaceId, userId);
 });
 
 afterEach(() => {

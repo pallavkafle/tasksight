@@ -1,8 +1,10 @@
 import { Router } from "express";
 import {
   createWorkspaceSchema,
+  setWorkspaceAiSchema,
   updateMemberRoleSchema,
   type CreateWorkspaceInput,
+  type SetWorkspaceAiInput,
   type UpdateMemberRoleInput,
 } from "@tasksight/shared";
 import { param, objectIdParam } from "../middleware/param";
@@ -35,6 +37,18 @@ workspaceRouter.get(
   async (req, res) => {
     const detail = await service.getDetail(param(req, "workspaceId"));
     res.status(200).json(detail);
+  },
+);
+
+workspaceRouter.patch(
+  "/workspaces/:workspaceId/ai",
+  requireAuth,
+  requireRole("owner"),
+  validateBody(setWorkspaceAiSchema),
+  async (req, res) => {
+    const { enabled } = req.valid?.body as SetWorkspaceAiInput;
+    const workspace = await service.setAiEnabled(param(req, "workspaceId"), req.user!.id, enabled);
+    res.status(200).json({ workspace });
   },
 );
 

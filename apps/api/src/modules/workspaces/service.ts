@@ -4,6 +4,7 @@ import { withWorkspaceLock } from "../../db/workspaceLock";
 import { AppError } from "../../errors/AppError";
 import { Workspace, type WorkspaceDoc } from "../../models/Workspace";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
+import { RagChunk } from "../../models/RagChunk";
 import { Task } from "../../models/Task";
 import { User } from "../../models/User";
 import { WorkspaceInvite } from "../../models/WorkspaceInvite";
@@ -12,6 +13,7 @@ export interface WorkspaceResponse {
   id: string;
   name: string;
   ownerId: string;
+  aiEnabled: boolean;
 }
 
 export interface MemberResponse {
@@ -27,7 +29,7 @@ export interface WorkspaceDetailResponse {
 }
 
 export function toWorkspace(w: WorkspaceDoc): WorkspaceResponse {
-  return { id: w.id, name: w.name, ownerId: String(w.ownerId) };
+  return { id: w.id, name: w.name, ownerId: String(w.ownerId), aiEnabled: w.aiEnabled === true };
 }
 
 export async function listForUser(userId: string): Promise<WorkspaceResponse[]> {
@@ -96,6 +98,35 @@ export async function assertOwner(
   const actor = await WorkspaceMember.findOne({ workspaceId, userId }).session(session);
   if (!actor) throw new AppError("FORBIDDEN", "Not a member of this workspace");
   if (actor.role !== "owner") throw new AppError("FORBIDDEN", "Insufficient role");
+}
+
+/** Turning AI off also deletes the search data. Turning it on makes the worker build it again. */
+export async function setAiEnabled(
+  workspaceId: string,
+  actorId: string,
+  enabled: boolean,
+): Promise<WorkspaceResponse> {
+  const workspace = await withWorkspaceLock(workspaceId, async (session) => {
+    await assertOwner(workspaceId, actorId, session);
+    const before = await Workspace.findOneAndUpdate(
+      { _id: workspaceId },
+      { $set: { aiEnabled: enabled, aiChangedBy: actorId, aiChangedAt: new Date() } },
+      { session },
+    );
+    if (enabled && before?.aiEnabled !== true) {
+      // Clearing the lease makes a call that is still running leave its task marked as dirty.
+      await Task.updateMany(
+        { workspaceId },
+        { $set: { embeddingStatus: "dirty", embeddingLeaseUntil: null } },
+        { session, timestamps: false },
+      );
+    }
+    return Workspace.findById(workspaceId).session(session);
+  });
+  if (!workspace) throw new AppError("NOT_FOUND", "Workspace not found");
+  // After the switch is saved: a call that finishes later sees it and removes its own result.
+  if (!enabled) await RagChunk.deleteMany({ workspaceId });
+  return toWorkspace(workspace);
 }
 
 async function isLastOwner(workspaceId: string, session: ClientSession): Promise<boolean> {

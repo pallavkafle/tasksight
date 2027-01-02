@@ -35,11 +35,23 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+// Raise this when the meaning of the AI notice changes. Everyone is then asked again.
+export const AI_CONSENT_VERSION = 1;
+
+export const setAiConsentSchema = z.object({
+  accepted: z.boolean(),
+  // The notice the person was shown.
+  version: z.number().int(),
+});
+export type SetAiConsentInput = z.infer<typeof setAiConsentSchema>;
+
 // The only user fields the API ever returns (never _id, passwordHash, refreshTokens).
 export const userSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
+  // The AI notice this person agreed to, or null.
+  aiConsentVersion: z.number().int().nullable(),
 });
 export type User = z.infer<typeof userSchema>;
 
@@ -50,7 +62,7 @@ export const authResponseSchema = z.object({
 });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 
-// Response of GET /auth/me.
+// Response of GET /auth/me and PUT /auth/me/ai-consent.
 export const meResponseSchema = z.object({ user: userSchema });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

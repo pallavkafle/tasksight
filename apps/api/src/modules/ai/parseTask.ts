@@ -70,7 +70,7 @@ export async function parseTask(
   const llm = getLlm();
   const ctx = {
     userId,
-    workspaceId: input.workspaceId ?? null,
+    workspaceId: input.workspaceId,
     feature: "parse_task" as const,
   };
 

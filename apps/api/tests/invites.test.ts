@@ -140,6 +140,7 @@ describe("previewing and accepting invites", () => {
     expect(shown.status).toBe(200);
     expect(invitePreviewSchema.strict().parse(shown.body)).toMatchObject({
       workspaceName: "Team",
+      aiEnabled: false,
       inviterName: "Asha",
       role: "viewer",
     });

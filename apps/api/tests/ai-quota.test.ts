@@ -7,6 +7,7 @@ import { LlmLimiter } from "../src/llm/limiter";
 import { LlmService, type CachedGenerate, type LlmServiceOptions } from "../src/llm/service";
 import { AiLog } from "../src/models/AiLog";
 import { Task } from "../src/models/Task";
+import { Workspace } from "../src/models/Workspace";
 import { answerAsk } from "../src/modules/ai/ask";
 import { processDirtyTasks } from "../src/modules/embeddings/worker";
 import { FakeProvider } from "./helpers/fakeProvider";
@@ -41,13 +42,15 @@ function build(overrides: Partial<LlmServiceOptions> = {}) {
   return { provider, service, ask, embed };
 }
 
-const makeTask = (createdBy: string) =>
-  Task.create({
-    workspaceId: new mongoose.Types.ObjectId(),
+async function makeTask(createdBy: string) {
+  const workspace = await Workspace.create({ name: "Team", ownerId: createdBy, aiEnabled: true });
+  return Task.create({
+    workspaceId: workspace._id,
     createdBy,
     title: "Task",
     embeddingStatus: "dirty",
   });
+}
 
 afterEach(() => {
   setLlmForTests(null);

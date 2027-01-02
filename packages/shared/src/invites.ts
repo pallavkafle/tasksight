@@ -40,6 +40,8 @@ export const invitePreviewSchema = z.object({
   inviterName: z.string(),
   role: inviteRoleSchema,
   expiresAt: z.string(),
+  // Whether tasks in this workspace are sent to the AI provider.
+  aiEnabled: z.boolean(),
 });
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
 

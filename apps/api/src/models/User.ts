@@ -12,6 +12,17 @@ const userSchema = new Schema(
       index: true,
     },
     passwordHash: { type: String, required: true, select: false },
+    // The AI notice this person agreed to. Null means they have not, or took it back.
+    aiConsent: {
+      type: new Schema(
+        {
+          version: { type: Number, required: true },
+          acceptedAt: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
   },
   {
     timestamps: true,
