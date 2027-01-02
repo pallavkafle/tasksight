@@ -20,6 +20,7 @@ It is built for individuals and small teams of adults who plan work together.
 ## Features
 
 - **Board and dashboard:** tasks by status with drag and drop, filters, subtasks, due dates, labels and assignees, and a summary of what is overdue and done.
+- **History:** every task shows who changed what, and when, including changes that AI proposed.
 - **Workspaces:** owner, member and viewer roles, and single-use invite links that people have to accept.
 - **Account:** see and sign out your devices, and change your password.
 - **Quick add (AI):** type "submit report Friday, high priority" and confirm the task it reads from that.
@@ -65,7 +66,8 @@ flowchart LR
 
 - **A request** passes the rate limits, authentication, a role check for the workspace and Zod validation before it reaches a service. The same Zod schemas, in `packages/shared`, type the web app and the API.
 - **Insight** checks membership and consent, finds the closest tasks inside that workspace, and reads their current status, dates and assignee from the database. It asks the model, then keeps only citations of tasks that were found and still exist.
-- **An agent proposal** stores the version of every task it touches. Approval checks the person's role again, and refuses the proposal if any of those tasks has changed since.
+- **A task change** takes one path, whether a person edits, someone approves an AI proposal or a member leaves. One transaction checks the role and the version, saves the task and records the old and new values.
+- **An agent proposal** stores the version of every task it touches. Approval applies all of it, or nothing if one of those tasks has changed since.
 - **The worker** updates the search data in the background, so saving a task never waits for the AI.
 
 ```text
@@ -79,16 +81,17 @@ The endpoints are in `apps/api/src/routes`, and their inputs and outputs in `pac
 
 ## Engineering decisions
 
-| Decision                                                           | Why                                                                                                                 |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| The browser calls the API through the web origin                   | The refresh cookie stays first-party. Safari and Firefox block it otherwise                                         |
-| Membership changes run in a transaction that locks the workspace   | Two owners who leave at the same moment cannot leave it without an owner                                            |
-| One database record per signed-in device, checked on every request | Signing a device out works at once. A copied refresh cookie is detected when it is used again, and ends the session |
-| Limits follow the account as well as the address                   | People on one network do not block each other, and one account cannot be guessed from many addresses                |
-| Each AI call is counted in one database write before it is sent    | Parallel requests cannot pass the daily limit                                                                       |
-| Workspace filters are part of every query, including vector search | MongoDB has no row-level security                                                                                   |
-| 768-dimension embeddings                                           | A quarter of the storage of the full size, which matters on the free database tier                                  |
-| Only the `llm` module talks to a provider                          | Limits, retries, caching and logging are in one place, and tests use a fake                                         |
+| Decision                                                                                  | Why                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The browser calls the API through the web origin                                          | The refresh cookie stays first-party. Safari and Firefox block it otherwise                                                                                                                                     |
+| Membership and task changes in one workspace run one after another, each in a transaction | Two owners who leave at the same moment cannot leave it without an owner, and a task cannot change without a history record. Saves in one workspace wait for each other briefly, which is fine for a small team |
+| History is a separate collection, numbered per workspace                                  | Approving several tasks stays all or nothing, and the board does not load old versions. Two changes can have the same time, but not the same number                                                             |
+| One database record per signed-in device, checked on every request                        | Signing a device out works at once. A copied refresh cookie is detected when it is used again, and ends the session                                                                                             |
+| Limits follow the account as well as the address                                          | People on one network do not block each other, and one account cannot be guessed from many addresses                                                                                                            |
+| Each AI call is counted in one database write before it is sent                           | Parallel requests cannot pass the daily limit                                                                                                                                                                   |
+| Workspace filters are part of every query, including vector search                        | MongoDB has no row-level security                                                                                                                                                                               |
+| 768-dimension embeddings                                                                  | A quarter of the storage of the full size, which matters on the free database tier                                                                                                                              |
+| Only the `llm` module talks to a provider                                                 | Limits, retries, caching and logging are in one place, and tests use a fake                                                                                                                                     |
 
 ## Security
 
@@ -195,7 +198,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
 ## Limitations and next steps
 
 - There is no way to reset a forgotten password.
-- If two people edit the same task at the same time, the last save wins. One shared, recorded path for every task change is the next step, followed by conflict handling, history and undo.
+- If two people edit the same task at the same time, the last save wins. The history shows what was replaced. Conflict handling is the next step, followed by undo.
+- History starts with the first change after this feature was added and is kept for 180 days. Deleting a task is final: only its title, who deleted it and when remain.
 - Insight sees the closest matches, so it cannot list or count every task.
 - The board shows up to 300 tasks.
 - Rate limits are kept in memory, so they cover one API instance and reset when it restarts.
