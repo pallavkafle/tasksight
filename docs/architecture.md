@@ -92,6 +92,7 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 | `POST /auth/refresh` | cookie only | 200 `{accessToken, user}`, cookie rotated | 401 invalid, expired, or an old cookie used again |
 | `POST /auth/logout` | cookie | 204, cookie cleared | n/a |
 | `GET /auth/me` | `Authorization: Bearer` | 200 `{user}` | 401 |
+| `POST /auth/change-password` | `{currentPassword, newPassword}` + Bearer | 204. Every other device is signed out | 400 also for a wrong current password (401 would mean the session is over), 401, 409 changed elsewhere at the same time, 429 |
 | `GET /auth/sessions` | Bearer | 200 `{sessions:[{id,device,createdAt,lastUsedAt,current}]}`, own devices only | 401 |
 | `DELETE /auth/sessions/:sessionId` | Bearer, own only | 204, that device is signed out on its next request | 401, 404 |
 | `POST /auth/sessions/revoke-others` | Bearer | 204, every other device is signed out | 401 |
@@ -132,7 +133,7 @@ Paths are the API's own. The browser uses the same paths behind `/api`.
 - **Task pagination:** cursor is base64url JSON `{v, i}` where `v` is the sort value (createdAt or dueDate with null-sentinel) and `i` is the `_id` tiebreak. Sort is 2-key (`sortVal`, `_id`) so pages never duplicate or skip. `null` dueDate sorts last in both directions.
 
 ## 6. Request pipeline (Express 5)
-Order: pino-http, helmet, cors, `/health`, rate limiter, `express.json({ limit: "100kb" })`, routes, 404 handler, error handler. The limiter sits before body parsing so throttled requests stay cheap. `/auth/*` and `/ai/*` get stricter limiters. Defaults: 600 requests per 15 minutes per IP overall and 300 for `/auth/*`; login and register share a stricter limiter that counts only failed attempts (10 per 15 minutes). `/invites/*` allows 30 requests per 15 minutes per IP. `RATE_LIMIT_ENABLED=false` turns every limiter off (local development only). The default in-memory limiter store resets when Render spins down, which is acceptable for one instance.
+Order: pino-http, helmet, cors, `/health`, rate limiter, `express.json({ limit: "100kb" })`, routes, 404 handler, error handler. The limiter sits before body parsing so throttled requests stay cheap. `/auth/*` and `/ai/*` get stricter limiters. Defaults: 600 requests per 15 minutes per IP overall and 300 for `/auth/*`; login, register and change-password share a stricter limiter that counts only failed attempts (10 per 15 minutes). `/invites/*` allows 30 requests per 15 minutes per IP. `RATE_LIMIT_ENABLED=false` turns every limiter off (local development only). The default in-memory limiter store resets when Render spins down, which is acceptable for one instance.
 
 Validation: a Zod middleware parses `params`, `query` and `body` and stores the result on `req.valid` (typed). Express 5 makes `req.query` a read-only getter, so it is never assigned. Mongoose runs with strict schemas and `sanitizeFilter: true` for NoSQL operator injection.
 

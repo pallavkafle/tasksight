@@ -1,7 +1,9 @@
 import { Router, type Request, type Response } from "express";
 import {
+  changePasswordSchema,
   loginSchema,
   registerSchema,
+  type ChangePasswordInput,
   type LoginInput,
   type RegisterInput,
 } from "@tasksight/shared";
@@ -69,6 +71,17 @@ authRouter.post("/auth/logout", async (req, res) => {
 authRouter.get("/auth/me", requireAuth, (req, res) => {
   res.status(200).json({ user: req.user });
 });
+
+authRouter.post(
+  "/auth/change-password",
+  requireAuth,
+  validateBody(changePasswordSchema),
+  async (req, res) => {
+    const input = req.valid?.body as ChangePasswordInput;
+    await service.changePassword(req.user!.id, req.sessionId!, input);
+    res.status(204).end();
+  },
+);
 
 authRouter.get("/auth/sessions", requireAuth, async (req, res) => {
   res.status(200).json({ sessions: await listSessions(req.user!.id, req.sessionId!) });
