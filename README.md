@@ -21,6 +21,7 @@ It is built for individuals and small teams of adults who plan work together.
 
 - **Board and dashboard:** tasks by status with drag and drop, filters, subtasks, due dates, labels and assignees, and a summary of what is overdue and done.
 - **History:** every task shows who changed what, and when, including changes that AI proposed. If two people edit the same field, the second one sees both versions and decides.
+- **Undo:** take back any edit in the history, or a whole approved AI proposal, unless the same field was changed again later. Deleted tasks can be restored for 30 days.
 - **Workspaces:** owner, member and viewer roles, and single-use invite links that people have to accept.
 - **Account:** see and sign out your devices, and change your password.
 - **Quick add (AI):** type "submit report Friday, high priority" and confirm the task it reads from that.
@@ -66,7 +67,7 @@ flowchart LR
 
 - **A request** passes the rate limits, authentication, a role check for the workspace and Zod validation before it reaches a service. The same Zod schemas, in `packages/shared`, type the web app and the API.
 - **Insight** checks membership and consent, finds the closest tasks inside that workspace, and reads their current status, dates and assignee from the database. It asks the model, then keeps only citations of tasks that were found and still exist.
-- **A task change** takes one path, whether a person edits, someone approves an AI proposal or a member leaves. One transaction checks the role and whether the task has changed in the meantime, saves the task and records the old and new values.
+- **A task change** takes one path, whether a person edits, someone approves an AI proposal or a member leaves. One transaction checks the role and whether the task has changed in the meantime, saves the task and records the old and new values. Undo is one more change on the same path.
 - **An agent proposal** stores the version of every task it touches. Approval applies all of it, or nothing if one of those tasks has changed since.
 - **The worker** updates the search data in the background, so saving a task never waits for the AI.
 
@@ -87,6 +88,7 @@ The endpoints are in `apps/api/src/routes`, and their inputs and outputs in `pac
 | Membership and task changes in one workspace run one after another, each in a transaction                     | Two owners who leave at the same moment cannot leave it without an owner, and a task cannot change without a history record. Saves in one workspace wait for each other briefly, which is fine for a small team |
 | History is a separate collection, numbered per workspace                                                      | Approving several tasks stays all or nothing, and the board does not load old versions. Two changes can have the same time, but not the same number                                                             |
 | An edit sends only the changed fields and the version it started from. The API compares them with the history | Edits to different fields are both kept, and only a real conflict interrupts someone                                                                                                                            |
+| Deleted tasks move to their own collection, and the database removes them after 30 days                       | No task query can show a deleted task by mistake, and no cleanup job is needed                                                                                                                                  |
 | One database record per signed-in device, checked on every request                                            | Signing a device out works at once. A copied refresh cookie is detected when it is used again, and ends the session                                                                                             |
 | Limits follow the account as well as the address                                                              | People on one network do not block each other, and one account cannot be guessed from many addresses                                                                                                            |
 | Each AI call is counted in one database write before it is sent                                               | Parallel requests cannot pass the daily limit                                                                                                                                                                   |
@@ -199,8 +201,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
 ## Limitations and next steps
 
 - There is no way to reset a forgotten password.
-- A list of subtasks counts as one field, so two people who tick different subtasks at the same moment are asked to choose. Changes cannot be undone yet, which is the next step.
-- History starts with the first change after this feature was added and is kept for 180 days. Deleting a task is final: only its title, who deleted it and when remain.
+- A list of subtasks counts as one field, so two people who tick different subtasks at the same moment are asked to choose.
+- History starts with the first change after this feature was added and is kept for 180 days. A deleted task is removed with its old contents after 30 days. The list of deleted tasks shows the latest 50.
 - Insight sees the closest matches, so it cannot list or count every task.
 - The board shows up to 300 tasks.
 - Rate limits are kept in memory, so they cover one API instance and reset when it restarts.
