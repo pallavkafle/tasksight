@@ -22,6 +22,7 @@ import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
 import { describeApproval } from "@/lib/agent-approval";
 import { mergeSubtasks } from "@/lib/subtasks";
+import { useAiAccess } from "@/lib/use-ai-access";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AiHint } from "@/components/ai-gate";
 import { SubtaskEditor } from "@/components/subtask-editor";
 import { SubtaskSuggestions } from "@/components/subtask-suggestions";
 import { DiffView } from "@/components/agent-diff-view";
@@ -96,6 +98,7 @@ function TaskForm({
 }) {
   const { workspaceId } = useAuth();
   const { members } = useWorkspaceDetail();
+  const { access, noteRefusal } = useAiAccess();
   const queryClient = useQueryClient();
 
   const [title, setTitle] = useState(task ? task.title : (initialValues?.title ?? ""));
@@ -175,8 +178,10 @@ function TaskForm({
       setProposal(data);
       setApprovalMessage(null);
     },
-    onError: (err) =>
-      setAgentError(err instanceof ApiError ? err.message : "Could not generate proposal"),
+    onError: (err) => {
+      noteRefusal(err);
+      setAgentError(err instanceof ApiError ? err.message : "Could not generate proposal");
+    },
   });
 
   const approveMutation = useMutation({
@@ -403,7 +408,8 @@ function TaskForm({
         readOnly={readOnly}
         error={fieldErrors.subtasks}
       />
-      {task && !readOnly && workspaceId && (
+      {task && !readOnly && access !== "ready" && <AiHint access={access} />}
+      {task && !readOnly && workspaceId && access === "ready" && (
         <SubtaskSuggestions
           workspaceId={workspaceId}
           taskId={task.id}
@@ -448,7 +454,7 @@ function TaskForm({
           )}
         </div>
         <div className="flex gap-2">
-          {task && !readOnly && (
+          {task && !readOnly && access === "ready" && (
             <Button
               type="button"
               variant="secondary"

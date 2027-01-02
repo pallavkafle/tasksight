@@ -12,6 +12,8 @@ A workspace task manager for planning tasks, asking questions about task data, a
 
 The API sleeps when idle on the free hosting plan, so its first request can take up to a minute. Register a free account and use synthetic data only: the free-tier model provider may use requests to improve its products.
 
+AI features are off in a new workspace. To try them, read the notice under Members and turn AI on.
+
 ## Screenshots
 
 ![TaskSight dashboard with task statistics, overdue and in-progress lists, and weekly progress](docs/images/dashboard.png)
@@ -30,6 +32,7 @@ The API sleeps when idle on the free hosting plan, so its first request can take
 - Manage tasks on a Kanban board with owner, member, and viewer roles; priority, assignee, and label filters; and touch drag.
 - Ask Insight about workspace tasks and follow citations to the tasks used.
 - Review proposed task changes and approve them before they are applied.
+- Decide whether AI is used: an owner turns it on for the workspace, and each person agrees before using it. Tasks and boards work without it.
 - View AI call, token, estimated cost, quota, and p95 latency metrics.
 - Create workspaces and manage their members.
 

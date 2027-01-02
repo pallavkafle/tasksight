@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowUpRight, Loader2, Send } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { fetchApiText } from "@/lib/api";
+import { useAiAccess } from "@/lib/use-ai-access";
+import { AiGate } from "@/components/ai-gate";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +16,7 @@ type Message = { role: "user" | "assistant"; content: string; fromSample?: boole
 
 export default function ChatPage() {
   const { workspaceId } = useAuth();
+  const { access, noteRefusal } = useAiAccess();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -46,6 +49,7 @@ export default function ChatPage() {
         { role: "assistant", content: response.text, fromSample: isSample },
       ]);
     } catch (err) {
+      noteRefusal(err);
       setMessages((prev) => [
         ...prev,
         {
@@ -78,6 +82,14 @@ export default function ChatPage() {
       }
       return <span key={i}>{part}</span>;
     });
+  }
+
+  if (workspaceId && access !== "ready") {
+    return (
+      <PageShell title="Insight (RAG)" description="Ask about your tasks.">
+        <AiGate />
+      </PageShell>
+    );
   }
 
   return (

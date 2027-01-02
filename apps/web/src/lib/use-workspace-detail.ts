@@ -22,5 +22,11 @@ export function useWorkspaceDetail() {
   const members = query.data?.members ?? [];
   const role = members.find((m) => m.userId === user?.id)?.role;
 
-  return { members, role, isLoading: query.isLoading, error: query.error };
+  return {
+    workspace: query.data?.workspace,
+    members,
+    role,
+    isLoading: query.isLoading,
+    error: query.error,
+  };
 }

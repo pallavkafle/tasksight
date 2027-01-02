@@ -12,6 +12,7 @@ import { fetchDashboardTasks } from "@/lib/tasks-api";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { DashboardChart } from "@/components/dashboard-chart";
+import { AiBanner } from "@/components/ai-banner";
 import { PageShell } from "@/components/page-shell";
 import { TaskRow } from "@/components/task-row";
 import { TaskDialog } from "@/components/task-dialog";
@@ -178,6 +179,8 @@ function Dashboard({ workspaceId }: { workspaceId: string }) {
         )
       }
     >
+      <AiBanner workspaceId={workspaceId} />
+
       {failed && (
         <div
           role="alert"
