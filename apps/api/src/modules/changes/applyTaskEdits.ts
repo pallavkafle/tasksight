@@ -1,5 +1,6 @@
 import mongoose, { isObjectIdOrHexString, type ClientSession } from "mongoose";
 import {
+  RESTORE_DAYS,
   TASK_CHANGE_FIELDS,
   type CreateTaskInput,
   type TaskChangeField,
@@ -8,6 +9,7 @@ import {
   type UpdateTaskInput,
 } from "@tasksight/shared";
 import { AppError } from "../../errors/AppError";
+import { DeletedTask } from "../../models/DeletedTask";
 import { RagChunk } from "../../models/RagChunk";
 import { Task, type TaskDoc } from "../../models/Task";
 import { TaskChange } from "../../models/TaskChange";
@@ -26,8 +28,11 @@ export type TaskEdit =
       expectedVersion?: number;
       /** Refuse the edit only if one of its own fields has changed since this version. */
       baseVersion?: number;
+      /** The change that this edit takes back. */
+      undoOf?: string;
     }
-  | { action: "delete"; taskId: string };
+  | { action: "delete"; taskId: string }
+  | { action: "restore"; taskId: string };
 
 export interface EditOrigin {
   actorId: string;
@@ -36,9 +41,10 @@ export interface EditOrigin {
 }
 
 interface AppliedEdit {
-  action: "created" | "updated" | "deleted";
+  action: "created" | "updated" | "deleted" | "restored";
   task: TaskDoc;
   fields: TaskFieldChange[];
+  undoOf?: string;
 }
 
 // The text that Insight searches is built from these (see chunkText.ts).
@@ -93,7 +99,7 @@ async function assertAssigneesAreMembers(
 ) {
   const ids = new Set(
     edits.flatMap((edit) =>
-      edit.action !== "delete" && edit.values.assigneeId ? [edit.values.assigneeId] : [],
+      "values" in edit && edit.values.assigneeId ? [edit.values.assigneeId] : [],
     ),
   );
   for (const userId of ids) {
@@ -112,7 +118,7 @@ async function loadTasks(
   edits: TaskEdit[],
   session: ClientSession,
 ): Promise<Map<string, TaskDoc>> {
-  const targets = edits.filter((edit) => edit.action !== "create");
+  const targets = edits.filter((edit) => edit.action === "update" || edit.action === "delete");
   const ids = targets.map(({ taskId }) => taskId);
   if (!ids.every((id) => isObjectIdOrHexString(id))) {
     throw new AppError("NOT_FOUND", "Task not found");
@@ -140,6 +146,33 @@ async function loadTasks(
   }
   if (!ids.every((id) => tasks.has(id))) throw new AppError("NOT_FOUND", "Task not found");
   return tasks;
+}
+
+async function loadDeletedTask(
+  workspaceId: string,
+  taskId: string,
+  session: ClientSession,
+): Promise<AppliedEdit> {
+  const deleted = isObjectIdOrHexString(taskId)
+    ? await DeletedTask.findOne({ _id: taskId, workspaceId }).session(session)
+    : null;
+  if (!deleted) throw new AppError("NOT_FOUND", "Task not found");
+
+  const task = new Task(deleted.task);
+  // The deletion used the next version, so the restored task takes the one after it.
+  task.version += 2;
+  task.embeddingStatus = "dirty";
+  task.embeddingLeaseUntil = null;
+  const fields: TaskFieldChange[] = [];
+  const { assigneeId } = task;
+  if (
+    assigneeId &&
+    !(await WorkspaceMember.exists({ workspaceId, userId: assigneeId }).session(session))
+  ) {
+    task.assigneeId = null;
+    fields.push({ field: "assigneeId", before: String(assigneeId), after: null });
+  }
+  return { action: "restored", task, fields };
 }
 
 /** `fields` are the edited fields whose new value differs from the one stored at `version`. */
@@ -172,6 +205,35 @@ async function assertNoConflict(
   }
 }
 
+async function moveToDeleted(
+  workspaceId: string,
+  deletedBy: string,
+  tasks: TaskDoc[],
+  session: ClientSession,
+) {
+  const deletedAt = new Date();
+  const purgeAt = new Date(deletedAt.getTime() + RESTORE_DAYS * 24 * 60 * 60 * 1000);
+  const inDeleted = mongoose.trusted({ $in: tasks.map(({ _id }) => _id) });
+  await DeletedTask.insertMany(
+    tasks.map((task) => ({
+      _id: task._id,
+      workspaceId,
+      title: task.title,
+      deletedBy,
+      deletedAt,
+      task: task.toObject(),
+    })),
+    { session },
+  );
+  await Task.deleteMany({ _id: inDeleted, workspaceId }, { session });
+  await RagChunk.deleteMany({ sourceType: "task", sourceId: inDeleted }, { session });
+  await TaskChange.updateMany(
+    { taskId: inDeleted, workspaceId },
+    { $set: { purgeAt } },
+    { session },
+  );
+}
+
 async function recordChanges(
   workspaceId: string,
   origin: EditOrigin,
@@ -185,7 +247,7 @@ async function recordChanges(
   ).orFail();
   const firstSeq = workspace.changeSeq - applied.length + 1;
   await TaskChange.insertMany(
-    applied.map(({ action, task, fields }, i) => ({
+    applied.map(({ action, task, fields, undoOf }, i) => ({
       workspaceId,
       taskId: task._id,
       seq: firstSeq + i,
@@ -196,6 +258,7 @@ async function recordChanges(
       proposalId: origin.proposalId ?? null,
       taskTitle: task.title,
       fields,
+      undoOf: undoOf ?? null,
     })),
     { session },
   );
@@ -223,7 +286,14 @@ export async function applyTaskEdits(
   await assertAssigneesAreMembers(workspaceId, edits, session);
   const tasks = await loadTasks(workspaceId, edits, session);
 
+  const restored = new Map<string, AppliedEdit>();
+  for (const edit of edits) {
+    if (edit.action !== "restore") continue;
+    restored.set(edit.taskId, await loadDeletedTask(workspaceId, edit.taskId, session));
+  }
+
   const results = edits.map((edit): AppliedEdit => {
+    if (edit.action === "restore") return restored.get(edit.taskId)!;
     if (edit.action === "create") {
       const task = new Task({ ...edit.values, workspaceId, createdBy: origin.actorId });
       if (task.status === "done") task.completedAt = new Date();
@@ -231,7 +301,12 @@ export async function applyTaskEdits(
     }
     const task = tasks.get(edit.taskId)!;
     if (edit.action === "delete") return { action: "deleted", task, fields: [] };
-    return { action: "updated", task, fields: setValues(task, edit.values) };
+    return {
+      action: "updated",
+      task,
+      fields: setValues(task, edit.values),
+      undoOf: edit.undoOf,
+    };
   });
   for (const [i, edit] of edits.entries()) {
     if (edit.action !== "update" || edit.baseVersion === undefined) continue;
@@ -250,13 +325,18 @@ export async function applyTaskEdits(
   const saved = applied.filter(({ action }) => action !== "deleted").map(({ task }) => task);
   if (saved.length > 0) await Task.bulkSave(saved, { session });
 
-  const deletedIds = applied.filter(({ action }) => action === "deleted").map((a) => a.task._id);
-  if (deletedIds.length > 0) {
-    const inDeleted = mongoose.trusted({ $in: deletedIds });
-    await Task.deleteMany({ _id: inDeleted, workspaceId }, { session });
-    await RagChunk.deleteMany({ sourceType: "task", sourceId: inDeleted }, { session });
-    // Deleting a task is final, so its old contents must not live on in the history.
-    await TaskChange.deleteMany({ taskId: inDeleted, workspaceId }, { session });
+  const deleted = applied.filter(({ action }) => action === "deleted").map(({ task }) => task);
+  if (deleted.length > 0) await moveToDeleted(workspaceId, origin.actorId, deleted, session);
+
+  const restoredIds = [...restored.values()].map(({ task }) => task._id);
+  if (restoredIds.length > 0) {
+    const inRestored = mongoose.trusted({ $in: restoredIds });
+    await DeletedTask.deleteMany({ _id: inRestored, workspaceId }, { session });
+    await TaskChange.updateMany(
+      { taskId: inRestored, workspaceId },
+      { $set: { purgeAt: null } },
+      { session },
+    );
   }
 
   await recordChanges(workspaceId, origin, applied, session);

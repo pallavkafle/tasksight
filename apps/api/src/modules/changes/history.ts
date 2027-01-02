@@ -40,6 +40,7 @@ export async function getTaskHistory(
       actor: { id: String(change.actorId), name: names.get(String(change.actorId)) ?? null },
       version: change.version,
       fields: change.fields,
+      undoOf: change.undoOf ? String(change.undoOf) : null,
       createdAt: change.createdAt.toISOString(),
     })),
     nextBefore: found.length > limit ? changes.at(-1)!.version : null,

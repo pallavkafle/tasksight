@@ -141,18 +141,6 @@ describe("every task change is recorded", () => {
     expect((await readHistory(taskId)).items).toHaveLength(1);
   });
 
-  it("keeps only who deleted a task and its title", async () => {
-    const taskId = await addTask({ description: "Private details" });
-    await patch(owner, taskId, { description: "More details" }).expect(200);
-    await request(app).delete(url(taskId)).set("Authorization", member.auth).expect(204);
-
-    const left = await TaskChange.find({ taskId }).lean();
-    expect(left).toHaveLength(1);
-    expect(left[0]).toMatchObject({ action: "deleted", taskTitle: "Write report", fields: [] });
-    expect(String(left[0]!.actorId)).toBe(member.id);
-    await history(owner, taskId).expect(404);
-  });
-
   it("records the tasks that lose their assignee when someone is removed", async () => {
     const [first, second] = [
       await addTask({ assigneeId: member.id }),
