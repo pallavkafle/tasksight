@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { Task, TaskStatus, taskStatusSchema } from "@tasksight/shared";
+import { Task, TaskStatus, taskResponseSchema, taskStatusSchema } from "@tasksight/shared";
 import {
   DndContext,
   DragEndEvent,
@@ -91,11 +91,30 @@ function Board({ workspaceId }: { workspaceId: string }) {
   }, [searchParams, data, router]);
 
   const mutation = useMutation({
-    mutationFn: ({ taskId, status }: { taskId: string; status: TaskStatus }) =>
-      fetchApi(`/workspaces/${workspaceId}/tasks/${taskId}`, {
+    // One move at a time, so that a second move starts from the version the first one saved.
+    scope: { id: "move-task" },
+    mutationFn: async ({ taskId, status }: { taskId: string; status: TaskStatus }) => {
+      const baseVersion = queryClient
+        .getQueryData<TaskList>(tasksKey)
+        ?.items.find((t) => t.id === taskId)?.version;
+      const raw = await fetchApi<unknown>(`/workspaces/${workspaceId}/tasks/${taskId}`, {
         method: "PATCH",
-        body: JSON.stringify({ status }),
-      }),
+        body: JSON.stringify({ status, baseVersion }),
+      });
+      return taskResponseSchema.parse(raw).task;
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData<TaskList>(
+        tasksKey,
+        (list) =>
+          list && {
+            ...list,
+            items: list.items.map((t) =>
+              t.id === saved.id ? { ...t, version: saved.version } : t,
+            ),
+          },
+      );
+    },
     onMutate: async ({ taskId, status }) => {
       setMoveError(null);
       await queryClient.cancelQueries({ queryKey: ["tasks", workspaceId] });

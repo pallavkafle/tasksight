@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskChange, TaskFieldChange } from "@tasksight/shared";
-import { describeChange } from "./task-history";
+import { describeChange, describeValue } from "./task-history";
 
 const names = new Map([["u1", "Milan"]]);
 const change = (fields: TaskFieldChange[], rest: Partial<TaskChange> = {}): TaskChange => ({
@@ -14,6 +14,18 @@ const change = (fields: TaskFieldChange[], rest: Partial<TaskChange> = {}): Task
   ...rest,
 });
 const linesOf = (field: TaskFieldChange) => describeChange(change([field]), names).lines;
+
+describe("describeValue", () => {
+  it("writes subtasks and empty values as text", () => {
+    const subtasks = [
+      { title: "Book", done: true },
+      { title: "Pack", done: false },
+    ];
+    expect(describeValue("subtasks", subtasks, names)).toBe("Book (done), Pack");
+    expect(describeValue("subtasks", [], names)).toBe("none");
+    expect(describeValue("description", "", names)).toBe("none");
+  });
+});
 
 describe("describeChange", () => {
   it("says who did what", () => {

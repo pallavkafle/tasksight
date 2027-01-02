@@ -8,13 +8,16 @@ import {
   SUBTASK_MAX,
   agentProposalResponseSchema,
   createTaskSchema,
+  taskChangeFieldSchema,
   taskPrioritySchema,
+  taskResponseSchema,
   taskStatusSchema,
   updateTaskSchema,
   type AgentApproveResponse,
   type AgentProposalResponse,
   type Subtask,
   type Task,
+  type TaskChangeField,
   type TaskPriority,
   type TaskStatus,
 } from "@tasksight/shared";
@@ -22,6 +25,8 @@ import { useAuth } from "@/lib/auth-context";
 import { ApiError, fetchApi } from "@/lib/api";
 import { describeApproval } from "@/lib/agent-approval";
 import { mergeSubtasks } from "@/lib/subtasks";
+import { changedValues, rebaseValues, taskValues, type TaskValues } from "@/lib/task-edit";
+import { describeValue } from "@/lib/task-history";
 import { PRIORITY_LABELS, STATUS_LABELS } from "@/lib/task-labels";
 import { useAiAccess } from "@/lib/use-ai-access";
 import { useWorkspaceDetail } from "@/lib/use-workspace-detail";
@@ -37,6 +42,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AiHint } from "@/components/ai-gate";
+import { ConflictNote } from "@/components/conflict-note";
 import { SubtaskEditor } from "@/components/subtask-editor";
 import { SubtaskSuggestions } from "@/components/subtask-suggestions";
 import { TaskHistory } from "@/components/task-history";
@@ -60,6 +66,12 @@ function parseLabels(text: string): string[] {
     if (label) seen.add(label);
   }
   return Array.from(seen);
+}
+
+// The fields that were changed elsewhere while the person was editing them, and the saved task.
+interface Conflict {
+  fields: TaskChangeField[];
+  latest: Task;
 }
 
 function FieldError({ id, message }: { id: string; message?: string }) {
@@ -105,6 +117,9 @@ function TaskForm({
   );
   const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? "");
   const [subtasks, setSubtasks] = useState<Subtask[]>(task?.subtasks ?? []);
+  // The version that the edits in this form started from.
+  const [base, setBase] = useState(task);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -127,14 +142,57 @@ function TaskForm({
     }
   }
 
+  function showValues(values: Partial<TaskValues>) {
+    if (values.title !== undefined) setTitle(values.title);
+    if (values.description !== undefined) setDescription(values.description);
+    if (values.status !== undefined) setStatus(values.status);
+    if (values.priority !== undefined) setPriority(values.priority);
+    if (values.dueDate !== undefined) setDueDate(values.dueDate?.slice(0, 10) ?? "");
+    if (values.labels !== undefined) setLabelsText(values.labels.join(", "));
+    if (values.assigneeId !== undefined) setAssigneeId(values.assigneeId ?? "");
+    if (values.subtasks !== undefined) setSubtasks(values.subtasks);
+  }
+
+  async function saveEdit(base: Task, edited: TaskValues): Promise<Conflict | null> {
+    const changes = changedValues(taskValues(base), edited);
+    if (Object.keys(changes).length === 0) return null;
+    const url = `/workspaces/${workspaceId}/tasks/${base.id}`;
+    try {
+      await fetchApi<unknown>(url, {
+        method: "PATCH",
+        body: JSON.stringify({ ...changes, baseVersion: base.version }),
+      });
+      return null;
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== "CONFLICT") throw err;
+      const parsed = taskResponseSchema.safeParse(await fetchApi<unknown>(url));
+      if (!parsed.success) throw err;
+      const fields = (err.details ?? []).flatMap(({ path }) => {
+        const field = taskChangeFieldSchema.safeParse(path);
+        return field.success ? [field.data] : [];
+      });
+      return { fields, latest: parsed.data.task };
+    }
+  }
+
   const saveMutation = useMutation({
-    mutationFn: (payload: unknown) =>
-      fetchApi<unknown>(
-        task ? `/workspaces/${workspaceId}/tasks/${task.id}` : `/workspaces/${workspaceId}/tasks`,
-        { method: task ? "PATCH" : "POST", body: JSON.stringify(payload) },
-      ),
-    onSuccess: () => {
+    mutationFn: async (values: TaskValues) => {
+      if (base) return saveEdit(base, values);
+      await fetchApi<unknown>(`/workspaces/${workspaceId}/tasks`, {
+        method: "POST",
+        body: JSON.stringify(values),
+      });
+      return null;
+    },
+    onSuccess: (found, values) => {
       queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] });
+      if (base && found) {
+        // Keep the person's own edits, show the latest for everything else and let them decide.
+        showValues(rebaseValues(taskValues(base), values, taskValues(found.latest)));
+        setBase(found.latest);
+        setConflict(found);
+        return;
+      }
       onSaved?.();
       onClose();
     },
@@ -220,6 +278,7 @@ function TaskForm({
 
     setFieldErrors({});
     setFormError(null);
+    setConflict(null);
     saveMutation.mutate(payload);
   }
 
@@ -229,6 +288,22 @@ function TaskForm({
     : task
       ? "Change any field and save."
       : "Add a new task to your board.";
+
+  const names = new Map(members.map((member) => [member.userId, member.name]));
+  function conflictNote(field: TaskChangeField) {
+    if (!conflict?.fields.includes(field)) return null;
+    const { fields, latest } = conflict;
+    return (
+      <ConflictNote
+        theirs={describeValue(field, latest[field], names)}
+        onUse={() => {
+          showValues({ [field]: latest[field] });
+          const left = fields.filter((other) => other !== field);
+          setConflict(left.length > 0 ? { fields: left, latest } : null);
+        }}
+      />
+    );
+  }
 
   const assigneeKnown = !assigneeId || members.some((m) => m.userId === assigneeId);
 
@@ -281,6 +356,7 @@ function TaskForm({
           onChange={(e) => setTitle(e.target.value)}
         />
         <FieldError id="task-title-error" message={fieldErrors.title} />
+        {conflictNote("title")}
       </div>
 
       <div className="space-y-2">
@@ -295,6 +371,7 @@ function TaskForm({
           onChange={(e) => setDescription(e.target.value)}
         />
         <FieldError id="task-description-error" message={fieldErrors.description} />
+        {conflictNote("description")}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -317,6 +394,7 @@ function TaskForm({
             ))}
           </select>
           <FieldError id="task-status-error" message={fieldErrors.status} />
+          {conflictNote("status")}
         </div>
 
         <div className="space-y-2">
@@ -338,6 +416,7 @@ function TaskForm({
             ))}
           </select>
           <FieldError id="task-priority-error" message={fieldErrors.priority} />
+          {conflictNote("priority")}
         </div>
 
         <div className="space-y-2">
@@ -352,6 +431,7 @@ function TaskForm({
             onChange={(e) => setDueDate(e.target.value)}
           />
           <FieldError id="task-due-error" message={fieldErrors.dueDate} />
+          {conflictNote("dueDate")}
         </div>
 
         <div className="space-y-2">
@@ -372,6 +452,7 @@ function TaskForm({
             ))}
           </select>
           <FieldError id="task-assignee-error" message={fieldErrors.assigneeId} />
+          {conflictNote("assigneeId")}
         </div>
       </div>
 
@@ -390,6 +471,7 @@ function TaskForm({
           Separate with commas (up to 20 labels).
         </p>
         <FieldError id="task-labels-error" message={fieldErrors.labels} />
+        {conflictNote("labels")}
       </div>
 
       <SubtaskEditor
@@ -398,6 +480,7 @@ function TaskForm({
         readOnly={readOnly}
         error={fieldErrors.subtasks}
       />
+      {conflictNote("subtasks")}
       {task && !readOnly && access !== "ready" && <AiHint access={access} />}
       {task && !readOnly && workspaceId && access === "ready" && (
         <SubtaskSuggestions
@@ -406,6 +489,13 @@ function TaskForm({
           existingCount={subtasks.length}
           onAdd={(titles) => setSubtasks((current) => mergeSubtasks(current, titles, SUBTASK_MAX))}
         />
+      )}
+
+      {conflict && (
+        <p role="alert" className="rounded-md border border-coral bg-muted px-3 py-2 text-sm">
+          This task was changed while you were editing it, and nothing of yours is saved yet. Check
+          the marked fields. Saving again keeps what you see in the form.
+        </p>
       )}
 
       {formError && (
