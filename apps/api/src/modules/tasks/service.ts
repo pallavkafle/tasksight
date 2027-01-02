@@ -5,10 +5,10 @@ import type {
   Task as TaskResponse,
   UpdateTaskInput,
 } from "@tasksight/shared";
+import { withWorkspaceLock } from "../../db/workspaceLock";
 import { AppError } from "../../errors/AppError";
-import { RagChunk } from "../../models/RagChunk";
 import { Task } from "../../models/Task";
-import { WorkspaceMember } from "../../models/WorkspaceMember";
+import { applyTaskEdits, type TaskEdit } from "../changes/applyTaskEdits";
 
 const SENTINEL_MAX = new Date(8640000000000000);
 const SENTINEL_MIN = new Date(-8640000000000000);
@@ -78,20 +78,15 @@ function toTaskResponse(t: TaskRaw): TaskResponse {
   };
 }
 
-async function assertAssigneeExists(
+async function applyOne(
   workspaceId: string,
-  assigneeId: string | null | undefined,
-): Promise<void> {
-  if (!assigneeId) return;
-  const msg = "Assignee must be a member of this workspace";
-  const details = [{ path: "assigneeId", message: msg }];
-  if (!isObjectIdOrHexString(assigneeId)) {
-    throw new AppError("VALIDATION_ERROR", msg, details);
-  }
-  const isMember = await WorkspaceMember.exists({ workspaceId, userId: assigneeId });
-  if (!isMember) {
-    throw new AppError("VALIDATION_ERROR", msg, details);
-  }
+  userId: string,
+  edit: TaskEdit,
+): Promise<TaskResponse> {
+  const [task] = await withWorkspaceLock(workspaceId, (session) =>
+    applyTaskEdits(workspaceId, { actorId: userId, source: "person" }, [edit], session),
+  );
+  return toTaskResponse(task!.toObject() as unknown as TaskRaw);
 }
 
 export async function create(
@@ -99,21 +94,7 @@ export async function create(
   userId: string,
   input: CreateTaskInput,
 ): Promise<TaskResponse> {
-  await assertAssigneeExists(workspaceId, input.assigneeId);
-  const doc = await Task.create({
-    workspaceId,
-    createdBy: userId,
-    title: input.title,
-    description: input.description ?? "",
-    status: input.status ?? "todo",
-    priority: input.priority ?? "medium",
-    dueDate: input.dueDate ?? null,
-    labels: input.labels ?? [],
-    assigneeId: input.assigneeId ?? null,
-    subtasks: input.subtasks ?? [],
-    completedAt: input.status === "done" ? new Date() : null,
-  });
-  return toTaskResponse(doc.toObject() as unknown as TaskRaw);
+  return applyOne(workspaceId, userId, { action: "create", values: input });
 }
 
 export async function getById(workspaceId: string, taskId: string): Promise<TaskResponse> {
@@ -126,53 +107,14 @@ export async function getById(workspaceId: string, taskId: string): Promise<Task
 export async function update(
   workspaceId: string,
   taskId: string,
-  input: UpdateTaskInput,
+  userId: string,
+  { baseVersion, ...values }: UpdateTaskInput,
 ): Promise<TaskResponse> {
-  if (!isObjectIdOrHexString(taskId)) throw new AppError("NOT_FOUND", "Task not found");
-  const current = await Task.findOne({ _id: taskId, workspaceId });
-  if (!current) throw new AppError("NOT_FOUND", "Task not found");
-
-  await assertAssigneeExists(workspaceId, input.assigneeId);
-
-  const prevDesc = current.description ?? "";
-  const prevSub = (current.subtasks ?? []).map((s) => ({ title: s.title, done: s.done }));
-  const titleChanged = input.title !== undefined && input.title !== current.title;
-  const descChanged = input.description !== undefined && input.description !== prevDesc;
-  const subChanged =
-    input.subtasks !== undefined && JSON.stringify(input.subtasks) !== JSON.stringify(prevSub);
-
-  const set: Record<string, unknown> = {};
-  if (input.title !== undefined) set.title = input.title;
-  if (input.description !== undefined) set.description = input.description;
-  if (input.status !== undefined) set.status = input.status;
-  if (input.priority !== undefined) set.priority = input.priority;
-  if (input.dueDate !== undefined) set.dueDate = input.dueDate;
-  if (input.labels !== undefined) set.labels = input.labels;
-  if (input.assigneeId !== undefined) set.assigneeId = input.assigneeId ?? null;
-  if (input.subtasks !== undefined) set.subtasks = input.subtasks;
-
-  if (input.status === "done" && current.status !== "done") set.completedAt = new Date();
-  else if (input.status !== undefined && input.status !== "done" && current.status === "done") {
-    set.completedAt = null;
-  }
-
-  if (titleChanged || descChanged || subChanged) set.embeddingStatus = "dirty";
-
-  const doc = await Task.findOneAndUpdate(
-    { _id: taskId, workspaceId },
-    { $set: set, $inc: { version: 1 } },
-    { returnDocument: "after", runValidators: true },
-  );
-  if (!doc) throw new AppError("NOT_FOUND", "Task not found");
-
-  return toTaskResponse(doc.toObject() as unknown as TaskRaw);
+  return applyOne(workspaceId, userId, { action: "update", taskId, values, baseVersion });
 }
 
-export async function remove(workspaceId: string, taskId: string): Promise<void> {
-  if (!isObjectIdOrHexString(taskId)) throw new AppError("NOT_FOUND", "Task not found");
-  const res = await Task.deleteOne({ _id: taskId, workspaceId });
-  if (res.deletedCount === 0) throw new AppError("NOT_FOUND", "Task not found");
-  await RagChunk.deleteOne({ sourceType: "task", sourceId: taskId });
+export async function remove(workspaceId: string, taskId: string, userId: string): Promise<void> {
+  await applyOne(workspaceId, userId, { action: "delete", taskId });
 }
 
 export interface ListResult {

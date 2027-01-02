@@ -1,103 +1,159 @@
 # TaskSight
 
-A workspace task manager for planning tasks, asking questions about task data, and reviewing proposed changes.
+A shared task board for small teams, with optional AI that proposes and never changes anything on its own.
 
 [![CI](https://github.com/pallavkafle/tasksight/actions/workflows/ci.yml/badge.svg)](https://github.com/pallavkafle/tasksight/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Live demo
+**[Live demo](https://tasksight-one.vercel.app/)** · [API health](https://tasksight-api.onrender.com/health)
 
-- Web: [tasksight-one.vercel.app](https://tasksight-one.vercel.app/)
-- API health: [tasksight-api.onrender.com/health](https://tasksight-api.onrender.com/health)
+> The demo runs on free hosting, so the first request can take up to a minute. **Use made-up data only**, and only if you are 18 or over (see [AI and privacy](#ai-and-privacy)).
 
-The API sleeps when idle on the free hosting plan, so its first request can take up to a minute. Register a free account and use synthetic data only: the free-tier model provider may use requests to improve its products.
+## Why TaskSight
 
-AI features are off in a new workspace. To try them, read the notice under Members and turn AI on.
+Small teams lose time in two ways: turning loose notes into tasks, and finding out what is going on. AI can help with both, but a tool that edits shared work by itself, or sends it to a third party without asking, is hard to trust.
 
-## Screenshots
+TaskSight is a normal task board first. Everything works without AI. Where AI helps, it suggests, a person decides, and nothing leaves the workspace until an owner allows it.
 
-![TaskSight dashboard with task statistics, overdue and in-progress lists, and weekly progress](docs/images/dashboard.png)
-
-| Board                                                                             | Insight                                                                                 |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| ![Kanban board with task columns, filters, and task cards](docs/images/board.png) | ![Insight conversation with answers linked to workspace tasks](docs/images/insight.png) |
-
-| Agent                                                                                        | Usage                                                                                   |
-| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| ![Agent proposal showing proposed task changes and approval controls](docs/images/agent.png) | ![Usage page showing calls, tokens, estimated cost, and latency](docs/images/usage.png) |
+It is built for individuals and small teams of adults who plan work together.
 
 ## Features
 
-- Add tasks in natural language, review the parsed task, then confirm or use the manual form.
-- Manage tasks on a Kanban board with owner, member, and viewer roles; priority, assignee, and label filters; and touch drag.
-- Ask Insight about workspace tasks and follow citations to the tasks used.
-- Review proposed task changes and approve them before they are applied.
-- Decide whether AI is used: an owner turns it on for the workspace, and each person agrees before using it. Tasks and boards work without it.
-- View AI call, token, estimated cost, quota, and p95 latency metrics.
-- Create workspaces and manage their members.
+- **Board and dashboard:** tasks by status with drag and drop, filters, subtasks, due dates, labels and assignees, and a summary of what is overdue and done.
+- **History:** every task shows who changed what, and when, including changes that AI proposed. If two people edit the same field, the second one sees both versions and decides.
+- **Workspaces:** owner, member and viewer roles, and single-use invite links that people have to accept.
+- **Account:** see and sign out your devices, and change your password.
+- **Quick add (AI):** type "submit report Friday, high priority" and confirm the task it reads from that.
+- **Insight (AI):** ask about your tasks and get an answer that links to the tasks it used.
+- **Subtasks and agent (AI):** get suggested subtasks, or a before-and-after proposal that is applied only when you approve it.
+- **Usage:** AI calls, tokens, estimated cost, daily limits and p95 latency.
+
+## Screenshots
+
+![Dashboard with task statistics, overdue and in-progress lists, and weekly progress](assets/screenshots/dashboard.png)
+
+| Board                                                                            | Insight                                                                              |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| ![Board with task columns, filters and task cards](assets/screenshots/board.png) | ![Insight conversation with answers linked to tasks](assets/screenshots/insight.png) |
+
+| Agent                                                                                          | Usage                                                                                      |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Agent proposal with the proposed changes and approval buttons](assets/screenshots/agent.png) | ![Usage page with calls, tokens, estimated cost and latency](assets/screenshots/usage.png) |
 
 ## Tech stack
 
-| Area                | Technology                                                          |
-| ------------------- | ------------------------------------------------------------------- |
-| Web                 | Next.js 16.4.6, React 19.3.0, TypeScript ~6.0.3, Tailwind CSS 4.3.3 |
-| API                 | Express ^5.3.0, TypeScript ~6.0.3                                   |
-| Data and validation | MongoDB Atlas, Mongoose ^9.12.2, Zod ^4.6.7                         |
-| Tooling             | Node.js >=22, pnpm 12.18.0                                          |
+| Area    | Technology                                                                    |
+| ------- | ----------------------------------------------------------------------------- |
+| Web     | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, TanStack Query |
+| API     | Express 5, TypeScript, Zod, Pino                                              |
+| Data    | MongoDB Atlas with Vector Search, Mongoose 9                                  |
+| AI      | Google Gemini API: `gemini-3.1-flash-lite` and `gemini-embedding-001`         |
+| Quality | Vitest, Supertest, in-memory MongoDB, GitHub Actions                          |
+| Hosting | Vercel (web), Render (API)                                                    |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    browser["Browser"] --> web["Next.js on Vercel"]
-    web --> api["Express API on Render"]
-    api --> db["MongoDB Atlas"]
-    api --> vector["Atlas Vector Search"]
-    api --> provider["Model provider"]
-    api --> worker["Embedding worker"]
-    worker --> db
-    worker --> provider
+    browser["Browser"] -->|"/api/*"| web["Next.js on Vercel"]
+    web -->|rewrite| api["Express API on Render"]
+    api --> db[("MongoDB Atlas")]
+    api --> vector[("Vector Search")]
+    api --> llm["llm module"] --> gemini["Gemini API"]
+    worker["Embedding worker"] --> llm
+    worker --> vector
 ```
 
-The browser calls the web app on the same origin; Next.js rewrites `/api/*` requests to the API. This keeps browser requests first-party, including the refresh cookie. The Express API handles authentication, workspaces, tasks, and AI routes, and connects to MongoDB Atlas. An in-process worker creates embeddings for task records, which Insight retrieves with workspace filters. Provider calls go through the API's `llm` module.
+- **A request** passes the rate limits, authentication, a role check for the workspace and Zod validation before it reaches a service. The same Zod schemas, in `packages/shared`, type the web app and the API.
+- **Insight** checks membership and consent, finds the closest tasks inside that workspace, and reads their current status, dates and assignee from the database. It asks the model, then keeps only citations of tasks that were found and still exist.
+- **A task change** takes one path, whether a person edits, someone approves an AI proposal or a member leaves. One transaction checks the role and whether the task has changed in the meantime, saves the task and records the old and new values.
+- **An agent proposal** stores the version of every task it touches. Approval applies all of it, or nothing if one of those tasks has changed since.
+- **The worker** updates the search data in the background, so saving a task never waits for the AI.
 
-## Key design decisions
+```text
+apps/api          Express API: routes, modules, models, llm
+apps/web          Next.js web app
+packages/shared   Zod schemas and types used by both
+evals             Recorded AI cases, replayed offline in CI
+```
 
-- Use the same-origin rewrite so refresh cookies remain first-party.
-- Use 768-dimension embeddings to keep vector storage small for the free Atlas tier.
-- Filter vector searches by workspace in the query because MongoDB does not provide row-level security.
-- Require approval for agent changes and check task versions before applying them.
+The endpoints are in `apps/api/src/routes`, and their inputs and outputs in `packages/shared/src`. Errors always look like `{ error: { code, message, details? } }`.
 
-## Local setup
+## Engineering decisions
 
-### Prerequisites
+| Decision                                                                                                      | Why                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The browser calls the API through the web origin                                                              | The refresh cookie stays first-party. Safari and Firefox block it otherwise                                                                                                                                     |
+| Membership and task changes in one workspace run one after another, each in a transaction                     | Two owners who leave at the same moment cannot leave it without an owner, and a task cannot change without a history record. Saves in one workspace wait for each other briefly, which is fine for a small team |
+| History is a separate collection, numbered per workspace                                                      | Approving several tasks stays all or nothing, and the board does not load old versions. Two changes can have the same time, but not the same number                                                             |
+| An edit sends only the changed fields and the version it started from. The API compares them with the history | Edits to different fields are both kept, and only a real conflict interrupts someone                                                                                                                            |
+| One database record per signed-in device, checked on every request                                            | Signing a device out works at once. A copied refresh cookie is detected when it is used again, and ends the session                                                                                             |
+| Limits follow the account as well as the address                                                              | People on one network do not block each other, and one account cannot be guessed from many addresses                                                                                                            |
+| Each AI call is counted in one database write before it is sent                                               | Parallel requests cannot pass the daily limit                                                                                                                                                                   |
+| Workspace filters are part of every query, including vector search                                            | MongoDB has no row-level security                                                                                                                                                                               |
+| 768-dimension embeddings                                                                                      | A quarter of the storage of the full size, which matters on the free database tier                                                                                                                              |
+| Only the `llm` module talks to a provider                                                                     | Limits, retries, caching and logging are in one place, and tests use a fake                                                                                                                                     |
 
-- Node.js 22 or newer
-- pnpm 12.18.0
+## Security
 
-### Install and configure
+- Passwords use Argon2id. Access tokens last 15 minutes and stay in memory. Refresh tokens rotate, are stored only as hashes, and are sent in an `HttpOnly`, `SameSite=Lax` cookie.
+- Invite links work once, expire after 7 days and never grant ownership. Only a hash is stored.
+- Roles are checked on the server for every workspace request.
+- Task text is treated as untrusted in prompts, and model output is validated before use. The AI cannot write to a task without approval.
+
+### AI and privacy
+
+AI is off until an owner turns it on for the workspace, and each person also has to agree before using it. Both can be taken back.
+
+| Feature                 | Sent to Google when AI is on                                           |
+| ----------------------- | ---------------------------------------------------------------------- |
+| Search data (automatic) | Title, description, subtasks and labels of every task in the workspace |
+| Quick add               | The text you type                                                      |
+| Subtasks, agent         | The chosen task                                                        |
+| Insight                 | Your question and the closest tasks. Members appear as "Member 1"      |
+
+This project uses the free tier of the Gemini API. Under [Google's terms](https://ai.google.dev/gemini-api/terms) (effective 23 March 2026), Google may use that content to improve its products, people may read it, and personal or confidential information must not be submitted. The terms also do not allow apps aimed at, or likely to be used by, people under 18, and require the paid tier for users in the EEA, Switzerland or the UK. That is why TaskSight is a demonstration for made-up data, not a service for real teams.
+
+Usage records never contain prompts or answers.
+
+## Design principles
+
+- Show errors next to what caused them, and explain why something is unavailable.
+- Never apply an AI suggestion without a clear confirmation.
+- Keep everything usable with a keyboard and by touch, in the light and dark themes. Colours are tokens in `apps/web/src/app/globals.css`: teal is for actions, and coral only marks what needs attention.
+
+## Getting started
+
+You need Node.js 22 or newer, pnpm 12.18.0 and a MongoDB database. It has to be a replica set, because the API uses transactions. Atlas is one by default.
 
 ```text
 pnpm install --frozen-lockfile
 ```
 
-Copy the API environment example to a local environment file:
+Copy `apps/api/.env.example` to `apps/api/.env`, fill in the values below, then start both apps in separate terminals:
 
-```powershell
-Copy-Item apps\api\.env.example apps\api\.env
+```text
+pnpm --filter @tasksight/api dev
+pnpm --filter @tasksight/web dev
 ```
 
-```sh
-cp apps/api/.env.example apps/api/.env
-```
+The web app runs on `http://localhost:3000` and the API on `http://localhost:4000`.
 
-Required for the API: `MONGODB_URI`. Authentication also needs `JWT_ACCESS_SECRET`; production requires at least 32 characters. Set `CORS_ORIGIN` to the web app's origin when deploying. On Vercel, set `API_ORIGIN` to the API origin.
+### Configuration
 
-The API environment names that are optional or have defaults are: `NODE_ENV`, `PORT`, `CORS_ORIGIN`, `APP_VERSION`, `RATE_LIMIT_MAX`, `RATE_LIMIT_USER_MAX`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_ENABLED`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`, `AUTH_BRUTE_LIMIT_MAX`, `AUTH_BRUTE_ADDRESS_MAX`, `AUTH_BRUTE_ACCOUNT_MAX`, `AUTH_BRUTE_LIMIT_WINDOW_MS`, `SIGNUP_LIMIT_MAX`, `SIGNUP_LIMIT_TOTAL_MAX`, `SIGNUP_LIMIT_WINDOW_MS`, `INVITE_RATE_LIMIT_MAX`, `INVITE_RATE_LIMIT_WINDOW_MS`, `TRUST_PROXY_HOPS`, `REFRESH_TOKEN_TTL_DAYS`, `SESSION_MAX_DAYS`, `REFRESH_GRACE_SECONDS`, `GEMINI_API_KEY`, `GEMINI_TEXT_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_EMBED_MODEL`, `EVAL_GEMMA_MODEL`, `GROQ_API_KEY`, `EVAL_GROQ_MODEL`, `EMBED_DIMENSIONS`, `VECTOR_INDEX_NAME`, `ASK_TOP_K`, `EMBED_WORKER_ENABLED`, `EMBED_WORKER_INTERVAL_MS`, `EMBED_LEASE_SECONDS`, `LLM_TEXT_RPM`, `LLM_TEXT_RPD`, `LLM_FALLBACK_RPM`, `LLM_FALLBACK_RPD`, `LLM_EMBED_RPM`, `LLM_EMBED_RPD`, `LLM_RETRY_ATTEMPTS`, `LLM_RETRY_BASE_MS`, `LLM_CACHE_TTL_SECONDS`, `LLM_CACHE_MAX_ENTRIES`, `LLM_USER_DAILY_QUOTA`, `LLM_USER_DAILY_EMBEDS`, `AI_RATE_LIMIT_MAX`, `AI_RATE_LIMIT_WINDOW_MS`, and `AGENT_PROPOSAL_TTL_MINUTES`.
+| Variable            | Needed        | Purpose                                                                                                        |
+| ------------------- | ------------- | -------------------------------------------------------------------------------------------------------------- |
+| `MONGODB_URI`       | Yes           | Database connection                                                                                            |
+| `JWT_ACCESS_SECRET` | Yes           | Signs access tokens. At least 32 characters in production                                                      |
+| `CORS_ORIGIN`       | When deployed | Origin of the web app                                                                                          |
+| `API_ORIGIN`        | When deployed | Set for the web app: origin of the API                                                                         |
+| `TRUST_PROXY_HOPS`  | When deployed | Number of proxies in front of the API. It must match the host, or the address limits count the wrong address   |
+| `GEMINI_API_KEY`    | No            | Without it, quick add opens the form, subtasks and Insight show labelled samples, and the agent is unavailable |
 
-With `GEMINI_API_KEY` empty, quick add opens the task form with your text, and subtasks and Insight use saved sample answers. Agent proposals need a provider key.
+Every other setting has a default. They are listed in `apps/api/.env.example` and validated in `apps/api/src/config/env.ts`. Render and Vercel are configured in `render.yaml` and `apps/web/vercel.json`.
 
-### Atlas Vector Search index
+<details>
+<summary>Vector Search index for Insight</summary>
 
 Insight requires a Vector Search index named `rag_chunks_vector` on the `ragchunks` collection. Create it with this definition:
 
@@ -118,62 +174,39 @@ Insight requires a Vector Search index named `rag_chunks_vector` on the `ragchun
 
 Insight requests can fail if the index is missing.
 
-### Run and check the apps
+</details>
 
-Start the API and web app in separate terminals:
+### Deployment
+
+- **Render** runs the API from `render.yaml`. Enter `MONGODB_URI`, `CORS_ORIGIN` and, for AI, `GEMINI_API_KEY` in its settings. `JWT_ACCESS_SECRET` is generated.
+- **Vercel** runs the web app from `apps/web`. Set `API_ORIGIN` to the address of the API.
+- Both deploy from `main`.
+
+## Testing and development
 
 ```text
-pnpm --filter @tasksight/api dev
-pnpm --filter @tasksight/web dev
-```
-
-Run the checks and builds:
-
-```text
-pnpm typecheck
 pnpm lint
+pnpm typecheck
 pnpm format:check
 pnpm test
-pnpm --filter @tasksight/api build
-pnpm --filter @tasksight/web build
+pnpm eval:replay
 ```
 
-## AI evals and telemetry
+API tests run against a real in-memory MongoDB replica set, with races repeated in parallel, and never call the network. `pnpm eval:replay` checks 50 recorded AI cases against fixed thresholds. It tests the recordings and the code around them, not live model quality. `pnpm eval:record` compares real providers on demand and needs their keys. CI runs all of this and both builds on every pull request.
 
-Run `pnpm eval:replay` for an offline replay of 50 recorded cases. It uses saved fixtures, makes no network or quota calls, runs in CI, and fails below its thresholds.
-
-For ask cases, retrieval and groundedness are fixture-consistency checks (recorded retrieved IDs vs expected IDs, and citations vs recorded retrieved/existing IDs); live vector retrieval quality is not measured.
-
-The latest live provider comparison is partial: it is marked incomplete and stopped after the provider indicated paid usage. It was generated on 2026-12-01.
-
-The Usage page reports calls, tokens, estimated cost at paid-tier prices, and p95 latency. The p95 calculation excludes cache hits, sample responses, and quota, limiter, or unavailable fallbacks. Each `AiLog` row records call metrics and flags; prompts and answers are not stored.
-
-## Project structure
-
-```text
-apps/
-  api/          Express API, routes, models, and AI services
-  web/          Next.js web app and UI components
-packages/
-  shared/       Shared schemas and types
-evals/          Offline replay cases and recorded fixtures
-docs/            Project guides and internal lists
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
 
 ## Limitations and next steps
 
-- Insight searches task data, not comments. It reads only the closest matches, so it cannot list or count every task.
-- Insight sends the matching tasks, including assignee names, to Gemini.
-- Insight returns plain text and does not stream responses.
-- Web tests cover helper and client behavior; there is no browser-level UI test suite.
-- The board displays up to 300 tasks and shows a notice when the list is truncated.
+- There is no way to reset a forgotten password.
+- A list of subtasks counts as one field, so two people who tick different subtasks at the same moment are asked to choose. Changes cannot be undone yet, which is the next step.
+- History starts with the first change after this feature was added and is kept for 180 days. Deleting a task is final: only its title, who deleted it and when remain.
+- Insight sees the closest matches, so it cannot list or count every task.
+- The board shows up to 300 tasks.
+- Rate limits are kept in memory, so they cover one API instance and reset when it restarts.
+- There is no browser test suite yet.
 
-## Documentation
-
-- [Architecture](docs/architecture.md)
-- [Design](docs/design.md)
-- [Product brief](docs/product.md)
-- [Contributing](CONTRIBUTING.md)
+Planned work is in [GitHub Issues](https://github.com/pallavkafle/tasksight/issues).
 
 ## License
 

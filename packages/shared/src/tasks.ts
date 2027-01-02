@@ -73,6 +73,11 @@ export const updateTaskSchema = z
     labels: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
     assigneeId: z.string().nullable().optional(),
     subtasks: subtaskListSchema.optional(),
+    /**
+     * The version the person started from. The edit is refused with 409 if one of its fields has
+     * changed since. Without it, the edit replaces whatever is there.
+     */
+    baseVersion: z.number().int().nonnegative().optional(),
   })
   .strict();
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;

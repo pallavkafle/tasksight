@@ -3,10 +3,10 @@ import { AppError } from "../errors/AppError";
 import { Workspace } from "../models/Workspace";
 
 /**
- * Runs membership changes for one workspace one after another, each in a transaction.
+ * Runs membership and task changes for one workspace one after another, each in a transaction.
  *
  * Every caller writes the same workspace record first, so two changes at the same moment conflict.
- * MongoDB then repeats one of them, which reads the members again. `fn` can run more than once: give
+ * MongoDB then repeats one of them, which reads everything again. `fn` can run more than once: give
  * every query the session, and do nothing in it that a transaction cannot undo.
  */
 export async function withWorkspaceLock<T>(

@@ -1,7 +1,6 @@
 # Contributing
 
-Thanks for taking a look at TaskSight. Setup and scripts are in the [README](README.md), and the design is
-described in [docs/architecture.md](docs/architecture.md).
+Thanks for taking a look at TaskSight. Setup, architecture and decisions are in the [README](README.md).
 
 ## Requirements
 
@@ -24,10 +23,20 @@ pnpm eval:replay
 
 ## Branches and pull requests
 
-- Work on one branch per change, branched from `main`: `feat/...`, `fix/...`, `chore/...` or `docs/...`.
-- Use a conventional commit as the pull request title (for example `feat(api): add task export`). Pull
-  requests are squash merged, so the title becomes the commit on `main`.
-- `main` is protected: the CI checks must pass before a merge.
+`main` is the only permanent branch. It always holds the latest stable version, and every merge into it is deployed.
+
+1. Update `main` and branch from it: `feat/...`, `fix/...`, `refactor/...`, `chore/...`, `test/...` or `docs/...`.
+2. Build one milestone per branch, in a few meaningful commits: for example the API, its tests, the web part and the
+   documentation. Each commit should pass the checks.
+3. When the milestone is complete, open one pull request into `main`. Do not open one per commit, and keep unrelated
+   work out.
+4. After CI passes, squash and merge, so `main` has one clear commit per milestone. The separate commits stay visible in
+   the pull request. Then delete the branch.
+
+Use conventional commits that describe the work, for example `feat(tasks): add safe task undo`. The title of the pull
+request becomes the commit on `main`, so it follows the same rule. Do not use version or phase names.
+
+Never force-push `main`. Tags are never moved: `v1.0.0` marks the first public version.
 
 ## Code style
 

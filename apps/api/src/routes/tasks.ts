@@ -1,10 +1,12 @@
 import { Router } from "express";
 import {
   createTaskSchema,
+  taskHistoryQuerySchema,
   taskListQuerySchema,
   taskStatsQuerySchema,
   updateTaskSchema,
   type CreateTaskInput,
+  type TaskHistoryQuery,
   type TaskListQuery,
   type TaskStatsQuery,
   type UpdateTaskInput,
@@ -14,6 +16,7 @@ import { requireAuth } from "../middleware/requireAuth";
 import { requireRole } from "../middleware/requireRole";
 import { validateBody } from "../middleware/validate";
 import { validateQuery } from "../middleware/validateQuery";
+import { getTaskHistory } from "../modules/changes/history";
 import * as service from "../modules/tasks/service";
 import { getTaskStats } from "../modules/tasks/stats";
 
@@ -68,6 +71,21 @@ taskRouter.get(
   },
 );
 
+taskRouter.get(
+  "/workspaces/:workspaceId/tasks/:taskId/history",
+  requireAuth,
+  requireRole("viewer"),
+  validateQuery(taskHistoryQuerySchema),
+  async (req, res) => {
+    const result = await getTaskHistory(
+      param(req, "workspaceId"),
+      param(req, "taskId"),
+      req.valid?.query as TaskHistoryQuery,
+    );
+    res.status(200).json(result);
+  },
+);
+
 taskRouter.patch(
   "/workspaces/:workspaceId/tasks/:taskId",
   requireAuth,
@@ -77,6 +95,7 @@ taskRouter.patch(
     const task = await service.update(
       param(req, "workspaceId"),
       param(req, "taskId"),
+      req.user!.id,
       req.valid?.body as UpdateTaskInput,
     );
     res.status(200).json({ task });
@@ -88,7 +107,7 @@ taskRouter.delete(
   requireAuth,
   requireRole("member"),
   async (req, res) => {
-    await service.remove(param(req, "workspaceId"), param(req, "taskId"));
+    await service.remove(param(req, "workspaceId"), param(req, "taskId"), req.user!.id);
     res.status(204).end();
   },
 );

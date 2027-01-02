@@ -65,9 +65,8 @@ describe("membership changes are all or nothing", () => {
   it("keeps the member when unassigning their tasks fails", async () => {
     const [owner, other] = [await makePerson(), await makePerson()];
     const workspaceId = await makeWorkspace([owner, other]);
-    vi.spyOn(Task, "updateMany").mockImplementationOnce(() => {
-      throw new Error("Injected task failure");
-    });
+    await Task.create({ workspaceId, title: "T", createdBy: owner.id, assigneeId: other.id });
+    vi.spyOn(Task, "bulkSave").mockRejectedValueOnce(new Error("Injected task failure"));
 
     expect((await remove(workspaceId, owner, other)).status).toBe(500);
     expect(await countOwners(workspaceId)).toBe(2);

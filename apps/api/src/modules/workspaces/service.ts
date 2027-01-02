@@ -4,6 +4,7 @@ import { withWorkspaceLock } from "../../db/workspaceLock";
 import { AppError } from "../../errors/AppError";
 import { Workspace, type WorkspaceDoc } from "../../models/Workspace";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
+import { applyTaskEdits } from "../changes/applyTaskEdits";
 import { RagChunk } from "../../models/RagChunk";
 import { Task } from "../../models/Task";
 import { User } from "../../models/User";
@@ -188,10 +189,18 @@ export async function removeMember(
     await WorkspaceMember.deleteOne({ _id: target._id }, { session });
     await revokeInvitesOf(workspaceId, targetUserId, session);
     // Unassign tasks that pointed at the removed member so nothing dangles.
-    await Task.updateMany(
-      { workspaceId, assigneeId: targetUserId },
-      { $set: { assigneeId: null }, $inc: { version: 1 } },
-      { session },
+    const assigned = await Task.find({ workspaceId, assigneeId: targetUserId })
+      .select("_id")
+      .session(session);
+    await applyTaskEdits(
+      workspaceId,
+      { actorId, source: "membership" },
+      assigned.map((task) => ({
+        action: "update",
+        taskId: task.id as string,
+        values: { assigneeId: null },
+      })),
+      session,
     );
   });
 }

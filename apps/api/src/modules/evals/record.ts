@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { createEvalProviders, type EvalProviderConfig } from "../../llm/evalProviders";
 import type { EvalCase, EvalFixture, ReplayMetrics } from "./replay";
@@ -16,6 +16,7 @@ import {
 } from "../../llm/types";
 import { AgentProposal } from "../../models/AgentProposal";
 import { Task } from "../../models/Task";
+import { Workspace } from "../../models/Workspace";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
 import { setLlmForTests } from "../../llm";
 import { ResponseCache } from "../../llm/cache";
@@ -295,7 +296,8 @@ export async function evaluateAgentFinalState(
   model: string,
 ): Promise<AgentStateResult> {
   const userId = new mongoose.Types.ObjectId().toString();
-  const workspaceId = new mongoose.Types.ObjectId().toString();
+  const workspace = await Workspace.create({ name: "Evaluation", ownerId: userId });
+  const workspaceId = workspace.id as string;
   const target = await Task.create({
     workspaceId,
     createdBy: userId,
@@ -579,7 +581,7 @@ export async function runLiveRecording(): Promise<LiveProviderResult[]> {
   const providers = createEvalProviders();
   const { cases } = await loadEvalCases();
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../evals");
-  const memoryServer = await MongoMemoryServer.create();
+  const memoryServer = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   const results: LiveProviderResult[] = [];
   const expectedProviderNames = providers.map(({ name }) => name);
 
