@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import type {
   AuthResponse,
+  ChangePasswordInput,
   LoginInput,
   RegisterInput,
   User as UserResponse,
@@ -11,6 +12,8 @@ import { createWithOwner } from "../workspaces/service";
 import { hashPassword, verifyPassword } from "./argon";
 import {
   endOldestSessions,
+  endOtherSessions,
+  endSession,
   refreshSession,
   startSession,
   type RefreshCookie,
@@ -70,8 +73,38 @@ export async function login(input: LoginInput, userAgent: string | undefined): P
   if (!doc || !ok) throw new AppError("UNAUTHORIZED", "Invalid credentials");
 
   const session = await startSession(doc.id, userAgent);
+  // The password may have changed since it was checked. changePassword saves the new one before it
+  // ends the sessions, so a sign-in with the old one is caught either here or there.
+  if (!(await User.exists({ _id: doc._id, passwordHash: doc.passwordHash }))) {
+    await endSession(session.cookie.value);
+    throw new AppError("UNAUTHORIZED", "Invalid credentials");
+  }
   await endOldestSessions(doc.id);
   return authResult(doc, session);
+}
+
+/** Keeps the session that made the change and ends all the others. */
+export async function changePassword(
+  userId: string,
+  currentSid: string,
+  input: ChangePasswordInput,
+): Promise<void> {
+  const doc = await User.findById(userId).select("+passwordHash");
+  if (!doc || !(await verifyPassword(doc.passwordHash, input.currentPassword))) {
+    throw new AppError("VALIDATION_ERROR", "Invalid request body", [
+      { path: "currentPassword", message: "This is not your current password" },
+    ]);
+  }
+
+  const passwordHash = await hashPassword(input.newPassword);
+  const { modifiedCount } = await User.updateOne(
+    { _id: userId, passwordHash: doc.passwordHash },
+    { $set: { passwordHash } },
+  );
+  if (modifiedCount === 0) {
+    throw new AppError("CONFLICT", "The password was just changed somewhere else");
+  }
+  await endOtherSessions(userId, currentSid);
 }
 
 export async function refresh(rawFromCookie: string): Promise<AuthResult> {

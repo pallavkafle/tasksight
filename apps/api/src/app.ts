@@ -75,7 +75,7 @@ export function createApp() {
     });
     app.use("/auth", authLimiter);
 
-    // Strict: only login + register (brute-force targets)
+    // Strict: where passwords can be guessed
     const bruteLimiter = rateLimit({
       windowMs: env.AUTH_BRUTE_LIMIT_WINDOW_MS,
       limit: env.AUTH_BRUTE_LIMIT_MAX,
@@ -87,6 +87,7 @@ export function createApp() {
     });
     app.use("/auth/login", bruteLimiter);
     app.use("/auth/register", bruteLimiter);
+    app.use("/auth/change-password", bruteLimiter);
 
     const inviteLimiter = rateLimit({
       windowMs: env.INVITE_RATE_LIMIT_WINDOW_MS,

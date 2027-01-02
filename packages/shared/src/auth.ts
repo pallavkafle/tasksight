@@ -24,6 +24,17 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password").max(128),
+    newPassword: passwordSchema,
+  })
+  .refine((input) => input.newPassword !== input.currentPassword, {
+    path: ["newPassword"],
+    message: "Choose a different password",
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 // The only user fields the API ever returns (never _id, passwordHash, refreshTokens).
 export const userSchema = z.object({
   id: z.string(),

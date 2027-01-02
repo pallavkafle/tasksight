@@ -55,7 +55,7 @@ Insight (RAG) provides a short hint about what it can answer and a question inpu
 
 ### Account
 
-The Account page lists the devices that are signed in, with the current one marked. People can sign out one device or all the others.
+The Account page lists the devices that are signed in, with the current one marked. People can sign out one device or all the others. They can also change their password, which signs out their other devices.
 
 ### Members
 
