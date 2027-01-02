@@ -18,6 +18,9 @@ export default defineConfig({
       AUTH_RATE_LIMIT_WINDOW_MS: "900000",
       AUTH_BRUTE_LIMIT_MAX: "20",
       AUTH_BRUTE_LIMIT_WINDOW_MS: "900000",
+      // Tests create many accounts from one address. request-limits.test.ts sets its own values.
+      SIGNUP_LIMIT_MAX: "1000",
+      SIGNUP_LIMIT_TOTAL_MAX: "1000",
     },
   },
 });

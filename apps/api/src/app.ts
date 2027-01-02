@@ -2,12 +2,11 @@ import express, { type Request } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
-import { rateLimit } from "express-rate-limit";
 import { pinoHttp } from "pino-http";
 import { corsOrigins, env } from "./config/env";
 import { logger } from "./logger";
-import { AppError } from "./errors/AppError";
 import { errorHandler, notFoundHandler } from "./errors/handler";
+import { createRateLimits } from "./middleware/rateLimits";
 import { healthRouter } from "./routes/health";
 import { authRouter } from "./routes/auth";
 import { workspaceRouter } from "./routes/workspaces";
@@ -48,74 +47,23 @@ export function createApp() {
     next();
   });
 
-  app.use(
-    rateLimit({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      limit: env.RATE_LIMIT_MAX,
-      skip: () => env.RATE_LIMIT_ENABLED !== "true",
-      standardHeaders: "draft-7",
-      legacyHeaders: false,
-      handler: (_req, _res, next) =>
-        next(new AppError("RATE_LIMITED", "Too many requests, try again later")),
-    }),
-  );
+  const limits = createRateLimits();
+  app.use(limits.everyRequest);
 
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
 
-  if (env.RATE_LIMIT_ENABLED === "true") {
-    // Lenient: covers /auth/me + /auth/refresh (normal traffic)
-    const authLimiter = rateLimit({
-      windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
-      limit: env.AUTH_RATE_LIMIT_MAX,
-      standardHeaders: "draft-7",
-      legacyHeaders: false,
-      handler: (_req, _res, next) =>
-        next(new AppError("RATE_LIMITED", "Too many auth requests, try again later")),
-    });
-    app.use("/auth", authLimiter);
-
-    // Strict: where passwords can be guessed
-    const bruteLimiter = rateLimit({
-      windowMs: env.AUTH_BRUTE_LIMIT_WINDOW_MS,
-      limit: env.AUTH_BRUTE_LIMIT_MAX,
-      skipSuccessfulRequests: true,
-      standardHeaders: "draft-7",
-      legacyHeaders: false,
-      handler: (_req, _res, next) =>
-        next(new AppError("RATE_LIMITED", "Too many auth attempts, try again later")),
-    });
-    app.use("/auth/login", bruteLimiter);
-    app.use("/auth/register", bruteLimiter);
-    app.use("/auth/change-password", bruteLimiter);
-
-    const inviteLimiter = rateLimit({
-      windowMs: env.INVITE_RATE_LIMIT_WINDOW_MS,
-      limit: env.INVITE_RATE_LIMIT_MAX,
-      standardHeaders: "draft-7",
-      legacyHeaders: false,
-      handler: (_req, _res, next) =>
-        next(new AppError("RATE_LIMITED", "Too many invite requests, try again later")),
-    });
-    app.use("/invites", inviteLimiter);
-  }
+  app.use("/auth", limits.auth);
+  app.use("/auth/login", limits.signIn);
+  app.use("/auth/change-password", limits.changePassword);
+  app.use("/auth/register", limits.signUps);
+  app.use("/invites", limits.invites);
+  app.use("/ai", limits.ai);
 
   app.use(authRouter);
   app.use(workspaceRouter);
   app.use(inviteRouter);
   app.use(taskRouter);
-
-  if (env.RATE_LIMIT_ENABLED === "true") {
-    const aiLimiter = rateLimit({
-      windowMs: env.AI_RATE_LIMIT_WINDOW_MS,
-      limit: env.AI_RATE_LIMIT_MAX,
-      standardHeaders: "draft-7",
-      legacyHeaders: false,
-      handler: (_req, _res, next) =>
-        next(new AppError("RATE_LIMITED", "Too many AI requests, try again later")),
-    });
-    app.use("/ai", aiLimiter);
-  }
   app.use(aiRouter);
 
   app.use(notFoundHandler);
