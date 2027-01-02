@@ -97,6 +97,7 @@ export async function previewInvite(token: string): Promise<InvitePreview> {
     inviterName: inviter.name,
     role: invite.role,
     expiresAt: invite.expiresAt.toISOString(),
+    aiEnabled: workspace.aiEnabled === true,
   };
 }
 

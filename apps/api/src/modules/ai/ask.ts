@@ -8,9 +8,9 @@ import { writeAiLog } from "../../llm/log";
 import { sampleFor } from "../../llm/samples";
 import type { LlmErrorReason } from "../../llm/types";
 import { Task } from "../../models/Task";
-import { User } from "../../models/User";
 import { MongoVectorRepo } from "../embeddings/mongoVectorRepo";
 import type { VectorRepo, VectorSearchResult } from "../embeddings/vectorRepo";
+import { loadMemberNames, type MemberNames } from "./memberNames";
 import { todayInTz, weekdayInTz } from "./parseTask";
 import { sanitizePromptText } from "./promptText";
 
@@ -64,13 +64,12 @@ async function buildRecords(
   workspaceId: string,
   today: string,
   tz: string,
+  names: MemberNames,
 ): Promise<Map<string, string>> {
   const tasks = await Task.find({
     workspaceId,
     _id: mongoose.trusted({ $in: results.map((result) => result.taskId) }),
-  })
-    .select("status priority dueDate completedAt assigneeId")
-    .populate<{ assigneeId: { name: string } | null }>("assigneeId", "name", User);
+  }).select("status priority dueDate completedAt assigneeId");
   const byId = new Map(tasks.map((task) => [String(task._id), task]));
 
   const records = new Map<string, string>();
@@ -86,7 +85,7 @@ async function buildRecords(
       `due="${due ?? "none"}"`,
       ...(due && due < today && task.status !== "done" ? ['overdue="yes"'] : []),
       ...(task.completedAt ? [`completed="${todayInTz(task.completedAt, tz)}"`] : []),
-      `assignee="${task.assigneeId?.name.replace(/["<>]/g, "") ?? "nobody"}"`,
+      `assignee="${task.assigneeId ? (names.aliasOf(String(task.assigneeId)) ?? "someone else") : "nobody"}"`,
     ].join(" ");
     const body = sanitizePromptText(text, ["task"]).replace(/<task\b/gi, "[task");
     records.set(taskId, `<task ${attributes}>\n${body}\n</task>`);
@@ -124,8 +123,8 @@ export async function answerAsk(
   userId: string,
   deps: AskDeps = {},
 ): Promise<AskResult> {
-  const question = sanitizePromptText(input.question, ["question"]);
-  if (!question) {
+  const typed = sanitizePromptText(input.question, ["question"]);
+  if (!typed) {
     throw new AppError("VALIDATION_ERROR", "Invalid request body", [
       { path: "question", message: "Question cannot be blank" },
     ]);
@@ -136,6 +135,10 @@ export async function answerAsk(
   if (!(await llm.hasTextCallsLeft(userId))) {
     return sampleResult(userId, input.workspaceId, "user_quota");
   }
+
+  // Names of people are not sent. Names written inside tasks still are.
+  const names = await loadMemberNames(input.workspaceId);
+  const question = names.hide(typed);
 
   let embedding: number[];
   try {
@@ -158,6 +161,7 @@ export async function answerAsk(
     input.workspaceId,
     today,
     input.tz,
+    names,
   );
 
   const output = await llm.generate(
@@ -173,7 +177,7 @@ export async function answerAsk(
   if (output.fromSample) return { text: stripCitations(text), fromSample: true };
 
   return {
-    text: await keepValidCitations(text, input.workspaceId, new Set(records.keys())),
+    text: names.reveal(await keepValidCitations(text, input.workspaceId, new Set(records.keys()))),
     fromSample: false,
   };
 }

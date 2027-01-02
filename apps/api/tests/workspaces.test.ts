@@ -39,6 +39,7 @@ describe("workspaces: create & list", () => {
       id: expect.any(String),
       name: "Engineering",
       ownerId: owner.id,
+      aiEnabled: false,
     });
   });
 

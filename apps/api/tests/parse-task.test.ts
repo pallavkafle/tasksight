@@ -7,6 +7,8 @@ import { LlmService, type CachedGenerate, type LlmServiceOptions } from "../src/
 import { setLlmForTests, LlmError } from "../src/llm";
 import { ResponseCache } from "../src/llm/cache";
 import { LlmLimiter } from "../src/llm/limiter";
+import { WorkspaceMember } from "../src/models/WorkspaceMember";
+import { allowAi } from "./helpers/aiAccess";
 import { FakeProvider } from "./helpers/fakeProvider";
 import type { GenerateResult } from "../src/llm/types";
 
@@ -154,6 +156,7 @@ describe("parseTask — AI unavailable", () => {
 describe("POST /ai/parse-task — HTTP layer", () => {
   let app: Express;
   let token: string;
+  let workspaceId: string;
   beforeEach(async () => {
     app = createApp();
     const email = `p_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@test.local`;
@@ -161,10 +164,16 @@ describe("POST /ai/parse-task — HTTP layer", () => {
       .post("/auth/register")
       .send({ name: "P", email, password: "Password123!" });
     token = reg.body.accessToken as string;
+    const userId = reg.body.user.id as string;
+    const membership = await WorkspaceMember.findOne({ userId });
+    workspaceId = String(membership?.workspaceId);
+    await allowAi(workspaceId, userId);
   });
 
   it("401 without a token", async () => {
-    const res = await request(app).post("/ai/parse-task").send({ text: "x", tz: "UTC" });
+    const res = await request(app)
+      .post("/ai/parse-task")
+      .send({ text: "x", tz: "UTC", workspaceId });
     expect(res.status).toBe(401);
   });
 
@@ -172,7 +181,7 @@ describe("POST /ai/parse-task — HTTP layer", () => {
     const res = await request(app)
       .post("/ai/parse-task")
       .set("Authorization", `Bearer ${token}`)
-      .send({ text: "x".repeat(501), tz: "UTC" });
+      .send({ text: "x".repeat(501), tz: "UTC", workspaceId });
     expect(res.status).toBe(400);
   });
 
@@ -190,7 +199,7 @@ describe("POST /ai/parse-task — HTTP layer", () => {
     const res = await request(app)
       .post("/ai/parse-task")
       .set("Authorization", `Bearer ${token}`)
-      .send({ text: "submit report Friday", tz: "UTC" });
+      .send({ text: "submit report Friday", tz: "UTC", workspaceId });
     expect(res.status).toBe(200);
     expect(res.body.task.title).toBe("Submit the report");
     expect(typeof res.body.fromSample).toBe("boolean");
@@ -201,7 +210,7 @@ describe("POST /ai/parse-task — HTTP layer", () => {
     return request(app)
       .post("/ai/parse-task")
       .set("Authorization", `Bearer ${token}`)
-      .send({ text: "buy milk", tz: "UTC" });
+      .send({ text: "buy milk", tz: "UTC", workspaceId });
   }
 
   it("returns 429 and no task when the daily AI limit is used up", async () => {

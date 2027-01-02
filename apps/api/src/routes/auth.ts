@@ -3,9 +3,11 @@ import {
   changePasswordSchema,
   loginSchema,
   registerSchema,
+  setAiConsentSchema,
   type ChangePasswordInput,
   type LoginInput,
   type RegisterInput,
+  type SetAiConsentInput,
 } from "@tasksight/shared";
 import { env } from "../config/env";
 import { AppError } from "../errors/AppError";
@@ -71,6 +73,16 @@ authRouter.post("/auth/logout", async (req, res) => {
 authRouter.get("/auth/me", requireAuth, (req, res) => {
   res.status(200).json({ user: req.user });
 });
+
+authRouter.put(
+  "/auth/me/ai-consent",
+  requireAuth,
+  validateBody(setAiConsentSchema),
+  async (req, res) => {
+    const input = req.valid?.body as SetAiConsentInput;
+    res.status(200).json({ user: await service.setAiConsent(req.user!.id, input) });
+  },
+);
 
 authRouter.post(
   "/auth/change-password",

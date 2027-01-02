@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  WORKSPACE_ROLES,
   aiUsageQuerySchema,
   agentApproveRequestSchema,
   agentProposeRequestSchema,
@@ -13,20 +14,21 @@ import {
   type ParseTaskRequest,
   type SubtasksRequest,
 } from "@tasksight/shared";
-import { isObjectIdOrHexString } from "mongoose";
-import { AppError } from "../errors/AppError";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import { validateQuery } from "../middleware/validateQuery";
 import { getLlm } from "../llm";
-import { WorkspaceMember } from "../models/WorkspaceMember";
 import { getAiUsage } from "../modules/ai/usage";
+import { assertAiAllowed } from "../modules/ai/consent";
 import { parseTask } from "../modules/ai/parseTask";
 import { answerAsk } from "../modules/ai/ask";
 import { approveProposal, createProposal } from "../modules/ai/agent";
 import { generateSubtasks } from "../modules/ai/subtasks";
 
 export const aiRouter = Router();
+
+const ANY_ROLE = WORKSPACE_ROLES;
+const CAN_EDIT = ["owner", "member"] as const;
 
 aiRouter.get("/ai/usage", requireAuth, validateQuery(aiUsageQuerySchema), async (req, res) => {
   const input = req.valid?.query as AiUsageQuery;
@@ -44,16 +46,7 @@ aiRouter.post(
   validateBody(parseTaskRequestSchema),
   async (req, res) => {
     const input = req.valid?.body as ParseTaskRequest;
-    if (input.workspaceId) {
-      if (!isObjectIdOrHexString(input.workspaceId)) {
-        throw new AppError("FORBIDDEN", "Not a member of this workspace");
-      }
-      const member = await WorkspaceMember.exists({
-        workspaceId: input.workspaceId,
-        userId: req.user!.id,
-      });
-      if (!member) throw new AppError("FORBIDDEN", "Not a member of this workspace");
-    }
+    await assertAiAllowed(req.user!.id, input.workspaceId, ANY_ROLE);
     const result = await parseTask(input, req.user!.id);
     res.status(200).json(result);
   },
@@ -61,14 +54,7 @@ aiRouter.post(
 
 aiRouter.post("/ai/ask", requireAuth, validateBody(askRequestSchema), async (req, res) => {
   const input = req.valid?.body as AskRequest;
-  if (!isObjectIdOrHexString(input.workspaceId)) {
-    throw new AppError("FORBIDDEN", "Not a member of this workspace");
-  }
-  const member = await WorkspaceMember.exists({
-    workspaceId: input.workspaceId,
-    userId: req.user!.id,
-  });
-  if (!member) throw new AppError("FORBIDDEN", "Not a member of this workspace");
+  await assertAiAllowed(req.user!.id, input.workspaceId, ANY_ROLE);
 
   const result = await answerAsk(input, req.user!.id);
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -82,31 +68,12 @@ aiRouter.post(
   validateBody(subtasksRequestSchema),
   async (req, res) => {
     const input = req.valid?.body as SubtasksRequest;
-    if (!isObjectIdOrHexString(input.workspaceId)) {
-      throw new AppError("FORBIDDEN", "Not a member of this workspace");
-    }
-    const membership = await WorkspaceMember.findOne({
-      workspaceId: input.workspaceId,
-      userId: req.user!.id,
-    });
-    if (!membership || (membership.role !== "member" && membership.role !== "owner")) {
-      throw new AppError("FORBIDDEN", "Insufficient role");
-    }
+    await assertAiAllowed(req.user!.id, input.workspaceId, CAN_EDIT);
 
     const result = await generateSubtasks(input, req.user!.id);
     res.status(200).json(result);
   },
 );
-
-async function assertAgentMemberRole(workspaceId: string, userId: string): Promise<void> {
-  if (!isObjectIdOrHexString(workspaceId)) {
-    throw new AppError("FORBIDDEN", "Not a member of this workspace");
-  }
-  const membership = await WorkspaceMember.findOne({ workspaceId, userId });
-  if (!membership || (membership.role !== "member" && membership.role !== "owner")) {
-    throw new AppError("FORBIDDEN", "Insufficient role");
-  }
-}
 
 aiRouter.post(
   "/ai/agent/propose",
@@ -114,7 +81,7 @@ aiRouter.post(
   validateBody(agentProposeRequestSchema),
   async (req, res) => {
     const input = req.valid?.body as AgentProposeRequest;
-    await assertAgentMemberRole(input.workspaceId, req.user!.id);
+    await assertAiAllowed(req.user!.id, input.workspaceId, CAN_EDIT);
     const proposal = await createProposal(input, req.user!.id);
     res.status(201).json(proposal);
   },
