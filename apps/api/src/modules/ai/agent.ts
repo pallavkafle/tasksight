@@ -13,7 +13,6 @@ import {
   type AgentProposeRequest,
   type AgentProposalResponse,
   type Subtask,
-  type UpdateTaskInput,
 } from "@tasksight/shared";
 import { env } from "../../config/env";
 import { withWorkspaceLock } from "../../db/workspaceLock";
@@ -22,7 +21,7 @@ import { getLlm } from "../../llm";
 import { AgentProposal } from "../../models/AgentProposal";
 import { Task } from "../../models/Task";
 import { WorkspaceMember } from "../../models/WorkspaceMember";
-import { applyTaskEdits, type TaskEdit } from "../changes/applyTaskEdits";
+import { applyTaskEdits, type TaskEdit, type TaskValues } from "../changes/applyTaskEdits";
 import { sanitizePromptText } from "./promptText";
 
 const modelActionSchema = z.discriminatedUnion("tool", [
@@ -301,7 +300,7 @@ type StoredProposal = NonNullable<Awaited<ReturnType<typeof AgentProposal.findOn
 /** One edit per task, built on the contents that the person saw when they reviewed the proposal. */
 function toTaskEdits(proposal: StoredProposal): TaskEdit[] {
   return proposal.snapshot.map((seen) => {
-    const values: UpdateTaskInput = {};
+    const values: TaskValues = {};
     for (const action of proposal.actions) {
       if (!action.taskId.equals(seen.taskId)) continue;
       if (action.tool === "generate_subtasks" && action.subtasks) {

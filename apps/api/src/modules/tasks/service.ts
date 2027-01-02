@@ -108,9 +108,9 @@ export async function update(
   workspaceId: string,
   taskId: string,
   userId: string,
-  input: UpdateTaskInput,
+  { baseVersion, ...values }: UpdateTaskInput,
 ): Promise<TaskResponse> {
-  return applyOne(workspaceId, userId, { action: "update", taskId, values: input });
+  return applyOne(workspaceId, userId, { action: "update", taskId, values, baseVersion });
 }
 
 export async function remove(workspaceId: string, taskId: string, userId: string): Promise<void> {
